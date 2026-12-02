@@ -1,0 +1,13 @@
+# .NET / C#
+backend/**/bin/
+backend/**/obj/
+backend/**/*.user
+backend/**/appsettings.Development.json
+
+# Node.js
+frontend/node_modules/
+frontend/.env
+
+# Geral / Segredos
+.env
+*.log

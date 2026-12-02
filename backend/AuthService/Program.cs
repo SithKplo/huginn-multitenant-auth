@@ -1,7 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
 using System.Text;
-using BCrypt.Net;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.IdentityModel.Tokens;
@@ -19,7 +18,7 @@ builder.Services.AddCors(options =>
     });
 });
 
-var jwtKey = builder.Configuration["Jwt:Key"] ?? "TROQUE_ESTA_CHAVE_SECRETA_POR_UMA_GRANDE_NO_SERVIDOR_123456";
+var jwtKey = builder.Configuration["Jwt:Key"] ?? "4bdd79e63c5333ea52980b68f9149eee233554c72af1a9eb05d60819a284c09d";
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "huginn-auth-service";
 
 var app = builder.Build();
@@ -30,7 +29,10 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "huginn-au
 // Rota auxiliar para gerar hash BCrypt durante a configuração inicial
 app.MapPost("/api/auth/dev-hash", ([FromBody] HashRequest req) =>
 {
-    var hash = BCrypt.HashPassword(req.Password, workFactor: 11);
+    if (string.IsNullOrWhiteSpace(req.Password))
+        return Results.BadRequest(new { error = "Password é obrigatório." });
+
+    var hash = BCrypt.Net.BCrypt.HashPassword(req.Password, workFactor: 11);
     return Results.Ok(new { hash });
 });
 
@@ -63,12 +65,17 @@ app.MapPost("/api/auth/login", async ([FromBody] LoginRequest req, IConfiguratio
 
     var row = await conn.QueryFirstOrDefaultAsync<UsuarioAuthRow>(sql, new
     {
-        NmApelidoEmpresa = req.NmApelidoEmpresa.Trim(),
-        DsEmailUsuario = req.DsEmailUsuario.Trim()
+        NmApelidoEmpresa = (req.NmApelidoEmpresa ?? string.Empty).Trim(),
+        DsEmailUsuario = (req.DsEmailUsuario ?? string.Empty).Trim()
     });
 
-    if (row is null || !BCrypt.Verify(req.DsPasswordUsuario, row.DsPasswordUsuario))
+    if (row is null ||
+        string.IsNullOrWhiteSpace(row.DsPasswordUsuario) ||
+        string.IsNullOrEmpty(req.DsPasswordUsuario) ||
+        !BCrypt.Net.BCrypt.Verify(req.DsPasswordUsuario, row.DsPasswordUsuario))
+    {
         return Results.Unauthorized();
+    }
 
     var claims = new[]
     {

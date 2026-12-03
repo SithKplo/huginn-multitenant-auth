@@ -5,6 +5,7 @@ using AuthService.Endpoints;
 using AuthService.Extensions;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -57,13 +58,63 @@ builder.Services.AddAuthorization(options =>
               .RequireAssertion(ctx => ctx.User.IsAdminOrMaster()));
 });
 
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new OpenApiInfo
+    {
+        Title = "Huginn AuthService API",
+        Version = "v1",
+        Description = "API de autenticação e gestão multi-tenant (Empresas e Usuários)."
+    });
+
+    options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Informe o token JWT obtido em POST /api/auth/login."
+    });
+
+    options.AddSecurityRequirement(new OpenApiSecurityRequirement
+    {
+        {
+            new OpenApiSecurityScheme
+            {
+                Reference = new OpenApiReference
+                {
+                    Type = ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
+
 var app = builder.Build();
+
+var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? true;
+if (swaggerEnabled)
+{
+    app.UseSwagger();
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Huginn AuthService API v1");
+        options.RoutePrefix = "swagger";
+    });
+}
 
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 
-app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "huginn-auth-service" }));
+app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "huginn-auth-service" }))
+   .WithTags("Health")
+   .WithSummary("Verifica a saúde do serviço")
+   .Produces(StatusCodes.Status200OK);
 
 app.MapAuthEndpoints(app.Environment.IsDevelopment(), jwtKey, jwtIssuer);
 app.MapEmpresaEndpoints();

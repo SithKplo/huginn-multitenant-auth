@@ -19,6 +19,7 @@ public static class UsuarioEndpoints
     public static IEndpointRouteBuilder MapUsuarioEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/usuarios")
+            .WithTags("Usuários")
             .RequireAuthorization("AdminPolicy");
 
         group.MapGet("/", async (
@@ -46,7 +47,11 @@ public static class UsuarioEndpoints
 
             var usuarios = await conn.QueryAsync<UsuarioResponse>(sql, new { IdEmpresa = idEmpresa });
             return Results.Ok(usuarios);
-        });
+        })
+        .WithSummary("Lista usuários da empresa do token JWT")
+        .Produces<IEnumerable<UsuarioResponse>>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPost("/", async (
             [FromBody] UsuarioCreateRequest req,
@@ -133,7 +138,13 @@ public static class UsuarioEndpoints
             });
 
             return Results.Created($"/api/usuarios/{created.IdUsuario}", created);
-        });
+        })
+        .WithSummary("Cadastra um usuário na empresa do token JWT")
+        .Produces<UsuarioResponse>(StatusCodes.Status201Created)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}", async (
             Guid id,
@@ -213,7 +224,14 @@ public static class UsuarioEndpoints
             return updated is null
                 ? Results.NotFound(new { error = "Usuário não encontrado nesta empresa." })
                 : Results.Ok(updated);
-        });
+        })
+        .WithSummary("Atualiza um usuário da empresa do token JWT")
+        .Produces<UsuarioResponse>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

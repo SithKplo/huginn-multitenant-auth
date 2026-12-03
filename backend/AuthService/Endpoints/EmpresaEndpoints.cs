@@ -10,6 +10,7 @@ public static class EmpresaEndpoints
     public static IEndpointRouteBuilder MapEmpresaEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/empresas")
+            .WithTags("Empresas")
             .RequireAuthorization("AdminPolicy");
 
         group.MapGet("/", async (DbConnectionFactory db, CancellationToken ct) =>
@@ -29,7 +30,11 @@ public static class EmpresaEndpoints
 
             var empresas = await conn.QueryAsync<EmpresaResponse>(sql);
             return Results.Ok(empresas);
-        });
+        })
+        .WithSummary("Lista todas as empresas cadastradas")
+        .Produces<IEnumerable<EmpresaResponse>>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden);
 
         group.MapPost("/", async (
             [FromBody] EmpresaUpsertRequest req,
@@ -92,7 +97,13 @@ public static class EmpresaEndpoints
             });
 
             return Results.Created($"/api/empresas/{created.IdEmpresa}", created);
-        });
+        })
+        .WithSummary("Cadastra uma nova empresa")
+        .Produces<EmpresaResponse>(StatusCodes.Status201Created)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status409Conflict);
 
         group.MapPut("/{id:guid}", async (
             Guid id,
@@ -155,7 +166,14 @@ public static class EmpresaEndpoints
             return updated is null
                 ? Results.NotFound(new { error = "Empresa não encontrada." })
                 : Results.Ok(updated);
-        });
+        })
+        .WithSummary("Atualiza uma empresa existente")
+        .Produces<EmpresaResponse>(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces(StatusCodes.Status409Conflict);
 
         return app;
     }

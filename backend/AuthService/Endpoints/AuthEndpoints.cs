@@ -27,7 +27,11 @@ public static class AuthEndpoints
 
                 var hash = BCrypt.Net.BCrypt.HashPassword(req.Password, workFactor: 11);
                 return Results.Ok(new { hash });
-            });
+            })
+            .WithTags("Autenticação")
+            .WithSummary("Gera hash BCrypt (apenas Development)")
+            .Produces(StatusCodes.Status200OK)
+            .Produces(StatusCodes.Status400BadRequest);
         }
 
         app.MapPost("/api/auth/login", async (
@@ -113,7 +117,11 @@ public static class AuthEndpoints
                     ds_role_usuario = row.DsRoleUsuario
                 }
             });
-        });
+        })
+        .WithTags("Autenticação")
+        .WithSummary("Autentica usuário multiempresa e gera token JWT")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status401Unauthorized);
 
         app.MapGet("/api/auth/me", async (
             ClaimsPrincipal user,
@@ -171,7 +179,12 @@ public static class AuthEndpoints
                     ds_role_usuario = row.DsRoleUsuario
                 }
             });
-        }).RequireAuthorization();
+        })
+        .RequireAuthorization()
+        .WithTags("Autenticação")
+        .WithSummary("Retorna os dados da sessão JWT atual")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status401Unauthorized);
 
         return app;
     }

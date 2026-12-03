@@ -3,6 +3,7 @@ import {
   clearSession,
   getSession,
   isAdminRole,
+  isSuperAdminRole,
   updateSessionContext
 } from "/js/api.js";
 
@@ -12,7 +13,8 @@ const state = {
   usuarios: [],
   empresas: [],
   editingUsuarioId: null,
-  editingEmpresaId: null
+  editingEmpresaId: null,
+  deletingEmpresa: null
 };
 
 const els = {
@@ -65,7 +67,13 @@ const els = {
   eAtiva: document.getElementById("eAtiva"),
   saveEmpresaBtn: document.getElementById("saveEmpresaBtn"),
   closeEmpresaModalBtn: document.getElementById("closeEmpresaModalBtn"),
-  cancelEmpresaBtn: document.getElementById("cancelEmpresaBtn")
+  cancelEmpresaBtn: document.getElementById("cancelEmpresaBtn"),
+  deleteEmpresaModalBackdrop: document.getElementById("deleteEmpresaModalBackdrop"),
+  deleteEmpresaModalErr: document.getElementById("deleteEmpresaModalErr"),
+  deleteEmpresaMessage: document.getElementById("deleteEmpresaMessage"),
+  closeDeleteEmpresaModalBtn: document.getElementById("closeDeleteEmpresaModalBtn"),
+  cancelDeleteEmpresaBtn: document.getElementById("cancelDeleteEmpresaBtn"),
+  confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn")
 };
 
 function showBanner(type, text) {
@@ -108,8 +116,9 @@ function renderSessionHeader() {
   els.usuariosSubtitle.textContent = `Usuários isolados no tenant ${empresa.nm_empresa} (${empresa.nm_apelido_empresa}).`;
 
   const admin = isAdminRole(role);
+  const superadmin = isSuperAdminRole(role);
   els.tabBtnUsuarios.classList.toggle("hidden", !admin);
-  els.tabBtnEmpresas.classList.toggle("hidden", !admin);
+  els.tabBtnEmpresas.classList.toggle("hidden", !superadmin);
 }
 
 function switchTab(tab) {
@@ -249,12 +258,27 @@ function renderEmpresasTable() {
     tr.appendChild(createStatusBadge(e.is_active_empresa, "Ativa", "Inativa"));
 
     const actionTd = document.createElement("td");
+    actionTd.className = "actions-cell";
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn-secondary btn-sm";
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", () => openEmpresaModal(e));
     actionTd.appendChild(editBtn);
+
+    const isCurrentTenant = e.id_empresa === state.session?.empresa?.id_empresa;
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-sm";
+    deleteBtn.textContent = "Excluir";
+    deleteBtn.disabled = isCurrentTenant;
+    if (isCurrentTenant) {
+      deleteBtn.title = "Não é possível excluir a empresa da sessão atual.";
+    }
+    deleteBtn.addEventListener("click", () => openDeleteEmpresaModal(e));
+    actionTd.appendChild(deleteBtn);
+
     tr.appendChild(actionTd);
 
     els.empresasTbody.appendChild(tr);
@@ -283,6 +307,30 @@ async function loadEmpresas() {
   }
 }
 
+function syncUsuarioRoleOptions(selectedRole) {
+  const roles = ["user", "admin", "master"];
+  if (isSuperAdminRole(state.session?.usuario?.ds_role_usuario)) {
+    roles.push("superadmin");
+  }
+
+  els.uRole.replaceChildren();
+  roles.forEach((r) => {
+    const opt = document.createElement("option");
+    opt.value = r;
+    opt.textContent = r;
+    els.uRole.appendChild(opt);
+  });
+
+  if (selectedRole && !roles.includes(selectedRole)) {
+    const extra = document.createElement("option");
+    extra.value = selectedRole;
+    extra.textContent = selectedRole;
+    els.uRole.appendChild(extra);
+  }
+
+  els.uRole.value = selectedRole || "user";
+}
+
 function openUsuarioModal(usuario = null) {
   state.editingUsuarioId = usuario ? usuario.id_usuario : null;
   setModalError(els.usuarioModalErr, null);
@@ -295,7 +343,7 @@ function openUsuarioModal(usuario = null) {
   els.uSenhaHint.textContent = usuario
     ? "Deixe em branco para manter a senha atual."
     : "Obrigatória no cadastro (hash BCrypt gerado no servidor).";
-  els.uRole.value = usuario ? (usuario.ds_role_usuario || "user").toLowerCase() : "user";
+  syncUsuarioRoleOptions(usuario ? (usuario.ds_role_usuario || "user").toLowerCase() : "user");
   els.uAtivo.checked = usuario ? Boolean(usuario.is_active_usuario) : true;
 
   els.usuarioModalBackdrop.classList.remove("hidden");
@@ -324,6 +372,18 @@ function openEmpresaModal(empresa = null) {
 function closeEmpresaModal() {
   els.empresaModalBackdrop.classList.add("hidden");
   state.editingEmpresaId = null;
+}
+
+function openDeleteEmpresaModal(empresa) {
+  state.deletingEmpresa = empresa;
+  setModalError(els.deleteEmpresaModalErr, null);
+  els.deleteEmpresaMessage.textContent = `Confirma a exclusão permanente da empresa "${empresa.nm_empresa}" (${empresa.nm_apelido_empresa})?`;
+  els.deleteEmpresaModalBackdrop.classList.remove("hidden");
+}
+
+function closeDeleteEmpresaModal() {
+  els.deleteEmpresaModalBackdrop.classList.add("hidden");
+  state.deletingEmpresa = null;
 }
 
 els.usuarioForm.addEventListener("submit", async (e) => {
@@ -429,6 +489,31 @@ els.usuarioModalBackdrop.addEventListener("click", (e) => {
 els.empresaModalBackdrop.addEventListener("click", (e) => {
   if (e.target === els.empresaModalBackdrop) closeEmpresaModal();
 });
+els.closeDeleteEmpresaModalBtn.addEventListener("click", closeDeleteEmpresaModal);
+els.cancelDeleteEmpresaBtn.addEventListener("click", closeDeleteEmpresaModal);
+els.deleteEmpresaModalBackdrop.addEventListener("click", (e) => {
+  if (e.target === els.deleteEmpresaModalBackdrop) closeDeleteEmpresaModal();
+});
+
+els.confirmDeleteEmpresaBtn.addEventListener("click", async () => {
+  if (!state.deletingEmpresa) return;
+  setModalError(els.deleteEmpresaModalErr, null);
+  els.confirmDeleteEmpresaBtn.disabled = true;
+
+  try {
+    await apiFetch(`/api/empresas/${state.deletingEmpresa.id_empresa}`, {
+      method: "DELETE"
+    });
+    const deletedName = state.deletingEmpresa.nm_empresa;
+    closeDeleteEmpresaModal();
+    showBanner("ok", `Empresa "${deletedName}" excluída com sucesso.`);
+    await loadEmpresas();
+  } catch (err) {
+    setModalError(els.deleteEmpresaModalErr, err.message);
+  } finally {
+    els.confirmDeleteEmpresaBtn.disabled = false;
+  }
+});
 
 async function init() {
   const session = getSession();
@@ -450,7 +535,12 @@ async function init() {
     return;
   }
 
-  const defaultTab = isAdminRole(state.session.usuario.ds_role_usuario) ? "usuarios" : "overview";
+  const role = state.session.usuario.ds_role_usuario;
+  const defaultTab = isSuperAdminRole(role)
+    ? "empresas"
+    : isAdminRole(role)
+      ? "usuarios"
+      : "overview";
   switchTab(defaultTab);
 }
 

@@ -1,7 +1,10 @@
+using System.Security.Claims;
 using AuthService.Data;
+using AuthService.Extensions;
 using AuthService.Models;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
+using Npgsql;
 
 namespace AuthService.Endpoints;
 
@@ -11,7 +14,7 @@ public static class EmpresaEndpoints
     {
         var group = app.MapGroup("/api/empresas")
             .WithTags("Empresas")
-            .RequireAuthorization("AdminPolicy");
+            .RequireAuthorization("SuperAdminPolicy");
 
         group.MapGet("/", async (DbConnectionFactory db, CancellationToken ct) =>
         {
@@ -170,6 +173,50 @@ public static class EmpresaEndpoints
         .WithSummary("Atualiza uma empresa existente")
         .Produces<EmpresaResponse>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces(StatusCodes.Status409Conflict);
+
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (user.TryGetEmpresaId(out var currentEmpresaId) && currentEmpresaId == id)
+            {
+                return Results.Conflict(new
+                {
+                    error = "Não é possível excluir a empresa vinculada à sua própria sessão."
+                });
+            }
+
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            try
+            {
+                const string deleteSql = """
+                    DELETE FROM tb_empresas
+                    WHERE id_empresa = @IdEmpresa
+                    RETURNING id_empresa;
+                    """;
+
+                var deletedId = await conn.ExecuteScalarAsync<Guid?>(deleteSql, new { IdEmpresa = id });
+                return deletedId is null
+                    ? Results.NotFound(new { error = "Empresa não encontrada." })
+                    : Results.Ok(new { deleted = true, id_empresa = deletedId.Value });
+            }
+            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+            {
+                return Results.Conflict(new
+                {
+                    error = "Não é possível excluir a empresa porque existem usuários ou outros registros vinculados a ela."
+                });
+            }
+        })
+        .WithSummary("Exclui uma empresa da base de dados")
+        .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)

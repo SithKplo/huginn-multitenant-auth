@@ -11,6 +11,7 @@ public static class UsuarioEndpoints
 {
     private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
     {
+        "superadmin",
         "admin",
         "master",
         "user"
@@ -70,6 +71,9 @@ public static class UsuarioEndpoints
             if (validationError is not null)
                 return Results.BadRequest(new { error = validationError });
 
+            if (normalizedRole == "superadmin" && !user.IsSuperAdmin())
+                return Results.Forbid();
+
             if (string.IsNullOrWhiteSpace(req.DsPasswordUsuario))
                 return Results.BadRequest(new { error = "Senha é obrigatória no cadastro de usuário." });
 
@@ -82,19 +86,17 @@ public static class UsuarioEndpoints
             const string duplicateSql = """
                 SELECT 1
                 FROM tb_usuarios
-                WHERE id_empresa = @IdEmpresa
-                  AND LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
+                WHERE LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
                 LIMIT 1;
                 """;
 
             var exists = await conn.ExecuteScalarAsync<int?>(duplicateSql, new
             {
-                IdEmpresa = idEmpresa,
                 DsEmailUsuario = dsEmail
             });
 
             if (exists.HasValue)
-                return Results.Conflict(new { error = "Já existe um usuário com este e-mail nesta empresa." });
+                return Results.Conflict(new { error = "Já existe um usuário cadastrado com este e-mail." });
 
             var idUsuario = Guid.NewGuid();
 
@@ -164,6 +166,9 @@ public static class UsuarioEndpoints
             if (validationError is not null)
                 return Results.BadRequest(new { error = validationError });
 
+            if (normalizedRole == "superadmin" && !user.IsSuperAdmin())
+                return Results.Forbid();
+
             var nmUsuario = req.NmUsuario!.Trim();
             var dsEmail = req.DsEmailUsuario!.Trim().ToLowerInvariant();
             var newPasswordHash = string.IsNullOrWhiteSpace(req.DsPasswordUsuario)
@@ -172,24 +177,42 @@ public static class UsuarioEndpoints
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
+            const string currentRoleSql = """
+                SELECT ds_role_usuario
+                FROM tb_usuarios
+                WHERE id_usuario = @IdUsuario
+                  AND id_empresa = @IdEmpresa
+                LIMIT 1;
+                """;
+
+            var currentRole = await conn.ExecuteScalarAsync<string?>(currentRoleSql, new
+            {
+                IdUsuario = id,
+                IdEmpresa = idEmpresa
+            });
+
+            if (currentRole is null)
+                return Results.NotFound(new { error = "Usuário não encontrado nesta empresa." });
+
+            if (string.Equals(currentRole.Trim(), "superadmin", StringComparison.OrdinalIgnoreCase) && !user.IsSuperAdmin())
+                return Results.Forbid();
+
             const string duplicateSql = """
                 SELECT 1
                 FROM tb_usuarios
-                WHERE id_empresa = @IdEmpresa
-                  AND LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
+                WHERE LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
                   AND id_usuario <> @IdUsuario
                 LIMIT 1;
                 """;
 
             var duplicate = await conn.ExecuteScalarAsync<int?>(duplicateSql, new
             {
-                IdEmpresa = idEmpresa,
                 IdUsuario = id,
                 DsEmailUsuario = dsEmail
             });
 
             if (duplicate.HasValue)
-                return Results.Conflict(new { error = "Já existe outro usuário com este e-mail nesta empresa." });
+                return Results.Conflict(new { error = "Já existe outro usuário cadastrado com este e-mail." });
 
             const string updateSql = """
                 UPDATE tb_usuarios
@@ -252,7 +275,7 @@ public static class UsuarioEndpoints
             : dsRoleUsuario.Trim().ToLowerInvariant();
 
         if (!AllowedRoles.Contains(role))
-            return ("Perfil inválido. Valores permitidos: admin, master, user.", string.Empty);
+            return ("Perfil inválido. Valores permitidos: superadmin, admin, master, user.", string.Empty);
 
         return (null, role);
     }

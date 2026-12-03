@@ -8,7 +8,8 @@ public static class ClaimsPrincipalExtensions
     private static readonly HashSet<string> AdminRoles = new(StringComparer.OrdinalIgnoreCase)
     {
         "admin",
-        "master"
+        "master",
+        "superadmin"
     };
 
     public static bool TryGetEmpresaId(this ClaimsPrincipal user, out Guid empresaId)
@@ -34,5 +35,11 @@ public static class ClaimsPrincipalExtensions
     {
         var role = user.GetRole();
         return !string.IsNullOrWhiteSpace(role) && AdminRoles.Contains(role.Trim());
+    }
+
+    public static bool IsSuperAdmin(this ClaimsPrincipal user)
+    {
+        var role = user.GetRole();
+        return string.Equals(role?.Trim(), "superadmin", StringComparison.OrdinalIgnoreCase);
     }
 }

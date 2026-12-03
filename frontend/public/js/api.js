@@ -55,9 +55,13 @@ export function clearSession() {
   sessionStorage.removeItem(USUARIO_KEY);
 }
 
+export function isSuperAdminRole(role) {
+  return (role || "").trim().toLowerCase() === "superadmin";
+}
+
 export function isAdminRole(role) {
   const normalized = (role || "").trim().toLowerCase();
-  return normalized === "admin" || normalized === "master";
+  return normalized === "admin" || normalized === "master" || normalized === "superadmin";
 }
 
 export async function apiFetch(path, options = {}) {

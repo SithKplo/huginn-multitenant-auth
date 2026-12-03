@@ -157,6 +157,22 @@ select:focus {
   background: var(--surface-alt);
 }
 
+.btn-danger {
+  background: var(--danger);
+  color: #fff;
+}
+
+.btn-danger:hover:not(:disabled) {
+  background: #b91c1c;
+}
+
+.actions-cell {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .btn-sm {
   padding: 6px 11px;
   font-size: 0.82rem;
@@ -421,6 +437,11 @@ tbody tr:hover {
 .badge-role.master {
   background: var(--warn-soft);
   color: var(--warn-text);
+}
+
+.badge-role.superadmin {
+  background: rgba(168, 85, 247, 0.18);
+  color: #d8b4fe;
 }
 
 .empty-state {

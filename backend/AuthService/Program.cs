@@ -56,6 +56,10 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy("AdminPolicy", policy =>
         policy.RequireAuthenticatedUser()
               .RequireAssertion(ctx => ctx.User.IsAdminOrMaster()));
+
+    options.AddPolicy("SuperAdminPolicy", policy =>
+        policy.RequireAuthenticatedUser()
+              .RequireAssertion(ctx => ctx.User.IsSuperAdmin()));
 });
 
 builder.Services.AddEndpointsApiExplorer();

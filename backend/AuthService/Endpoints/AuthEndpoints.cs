@@ -39,6 +39,9 @@ public static class AuthEndpoints
             DbConnectionFactory db,
             CancellationToken ct) =>
         {
+            if (string.IsNullOrWhiteSpace(req.DsEmailUsuario) || string.IsNullOrEmpty(req.DsPasswordUsuario))
+                return Results.Unauthorized();
+
             await using var conn = await db.OpenConnectionAsync(ct);
 
             const string sql = """
@@ -54,8 +57,7 @@ public static class AuthEndpoints
                     u.ds_role_usuario AS DsRoleUsuario
                 FROM tb_usuarios u
                 INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
-                WHERE LOWER(e.nm_apelido_empresa) = LOWER(@NmApelidoEmpresa)
-                  AND LOWER(u.ds_email_usuario) = LOWER(@DsEmailUsuario)
+                WHERE LOWER(u.ds_email_usuario) = LOWER(@DsEmailUsuario)
                   AND u.is_active_usuario = TRUE
                   AND e.is_active_empresa = TRUE
                 LIMIT 1;
@@ -63,13 +65,11 @@ public static class AuthEndpoints
 
             var row = await conn.QueryFirstOrDefaultAsync<UsuarioAuthRow>(sql, new
             {
-                NmApelidoEmpresa = (req.NmApelidoEmpresa ?? string.Empty).Trim(),
-                DsEmailUsuario = (req.DsEmailUsuario ?? string.Empty).Trim()
+                DsEmailUsuario = req.DsEmailUsuario.Trim()
             });
 
             if (row is null ||
                 string.IsNullOrWhiteSpace(row.DsPasswordUsuario) ||
-                string.IsNullOrEmpty(req.DsPasswordUsuario) ||
                 !BCrypt.Net.BCrypt.Verify(req.DsPasswordUsuario, row.DsPasswordUsuario))
             {
                 return Results.Unauthorized();
@@ -119,7 +119,7 @@ public static class AuthEndpoints
             });
         })
         .WithTags("Autenticação")
-        .WithSummary("Autentica usuário multiempresa e gera token JWT")
+        .WithSummary("Autentica usuário por e-mail e senha e gera token JWT")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized);
 

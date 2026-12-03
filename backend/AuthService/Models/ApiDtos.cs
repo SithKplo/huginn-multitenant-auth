@@ -4,7 +4,7 @@ namespace AuthService.Models;
 
 public sealed record HashRequest(string Password);
 
-public sealed record LoginRequest(string NmApelidoEmpresa, string DsEmailUsuario, string DsPasswordUsuario);
+public sealed record LoginRequest(string? DsEmailUsuario, string? DsPasswordUsuario);
 
 public sealed record EmpresaUpsertRequest(
     string? NmEmpresa,

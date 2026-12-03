@@ -3,24 +3,35 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Login — Huginn Multiempresa</title>
+  <title>Login — Huginn Comunicação</title>
+  <link rel="icon" href="/assets/huginn-logo.jpg" />
   <link rel="stylesheet" href="/css/styles.css" />
 </head>
 <body class="auth-page">
-  <form class="card" id="loginForm">
-    <div class="brand-tag">Huginn Platform</div>
-    <h1>Acesso à Plataforma</h1>
-    <p class="subtitle">Informe seu e-mail e senha para acessar.</p>
+  <div class="auth-shell">
+    <aside class="auth-visual" aria-hidden="true">
+      <div class="auth-visual-caption">
+        <strong>Plataforma Huginn</strong>
+        <span>Gestão de acesso multiempresa integrada ao ecossistema Huginn.</span>
+      </div>
+    </aside>
 
-    <label for="dsEmailUsuario">E-mail</label>
-    <input id="dsEmailUsuario" name="dsEmailUsuario" type="email" placeholder="usuario@empresa.com" autocomplete="email" required />
+    <form class="card" id="loginForm">
+      <img class="auth-logo" src="/assets/huginn-logo.jpg" alt="Huginn Comunicação" />
+      <div class="brand-tag">Portal de Autenticação</div>
+      <h1>Acessar Plataforma</h1>
+      <p class="subtitle">Informe seu e-mail e senha para entrar.</p>
 
-    <label for="dsPasswordUsuario">Senha</label>
-    <input id="dsPasswordUsuario" name="dsPasswordUsuario" type="password" placeholder="••••••••" autocomplete="current-password" required />
+      <label for="dsEmailUsuario">E-mail</label>
+      <input id="dsEmailUsuario" name="dsEmailUsuario" type="email" placeholder="usuario@empresa.com" autocomplete="email" required />
 
-    <button class="btn btn-primary btn-block" id="submitBtn" type="submit">Entrar</button>
-    <div class="msg" id="msg"></div>
-  </form>
+      <label for="dsPasswordUsuario">Senha</label>
+      <input id="dsPasswordUsuario" name="dsPasswordUsuario" type="password" placeholder="••••••••" autocomplete="current-password" required />
+
+      <button class="btn btn-primary btn-block" id="submitBtn" type="submit">Entrar</button>
+      <div class="msg" id="msg"></div>
+    </form>
+  </div>
 
   <script src="/config.js"></script>
   <script type="module">

@@ -107,3 +107,14 @@ huginn-multitenant-auth/
    - Construir o painel pós-login com navegação para **Cadastro/Listagem de Empresas** e **Cadastro/Listagem de Usuários**.
 4. **Pipeline de Atualização na VPS:**
    - Após cada alteração no VS Code: `git add .` -> `git commit` -> `git push` -> na VPS (`HuginnServer`): `cd /opt/huginn-multitenant-auth && git pull` -> `docker build ...` -> `docker service update --force huginn-auth_auth-api` (e/ou `huginn-auth_auth-web`).
+
+---
+
+## 7. Identidade Visual do Frontend (Regra Permanente)
+
+Todas as páginas atuais e futuras do frontend devem utilizar **fundo branco** e a paleta oficial da marca **Huginn Comunicação** (`frontend/public/assets/huginn-logo.jpg` e `huginn-hero.jpg`), definida em `frontend/public/css/styles.css`:
+
+- **Fundo principal e superfícies:** `#ffffff` (`--bg`, `--surface`), `#f8fafc` (`--surface-alt`) e `#f1f5f9` (`--surface-subtle`).
+- **Primária (Vermelho Huginn):** `#d91e2a` (`--primary`) e hover `#b91c26` (`--primary-hover`), com destaque suave `rgba(217, 30, 42, 0.08)`.
+- **Tipografia / Preto institucional:** `#0f1419` (`--ink`, `--text`) e `#525b66` (`--text-muted`).
+- **Bordas:** `#e5e7eb` (`--border`) e `#d1d5db` (`--border-strong`).

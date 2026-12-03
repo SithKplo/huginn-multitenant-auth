@@ -1,5 +1,5 @@
 :root {
-  --bg: #ffffff;
+  --bg: #000000;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
   --surface-subtle: #f1f5f9;
@@ -44,7 +44,7 @@ body {
   display: grid;
   place-items: center;
   padding: 24px;
-  background: #ffffff;
+  background: #000000;
 }
 
 .auth-shell {

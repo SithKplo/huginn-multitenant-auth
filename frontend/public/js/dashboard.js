@@ -108,7 +108,7 @@ function renderSessionHeader() {
 
   els.ovEmpresaNome.textContent = empresa.nm_empresa;
   els.ovEmpresaApelido.textContent = empresa.nm_apelido_empresa;
-  els.ovEmpresaCnpj.textContent = empresa.nm_cnpj_empresa || "Não informado";
+  els.ovEmpresaCnpj.textContent = formatCnpj(empresa.nm_cnpj_empresa) || "Não informado";
   els.ovUsuarioNome.textContent = usuario.nm_usuario;
   els.ovUsuarioEmail.textContent = usuario.ds_email_usuario;
   els.ovUsuarioRole.textContent = role;
@@ -254,7 +254,7 @@ function renderEmpresasTable() {
     apelidoTd.appendChild(code);
     tr.appendChild(apelidoTd);
 
-    tr.appendChild(createTextCell(e.nm_cnpj_empresa || "—"));
+    tr.appendChild(createTextCell(formatCnpj(e.nm_cnpj_empresa) || "—"));
     tr.appendChild(createStatusBadge(e.is_active_empresa, "Ativa", "Inativa"));
 
     const actionTd = document.createElement("td");
@@ -362,7 +362,7 @@ function openEmpresaModal(empresa = null) {
   els.empresaModalTitle.textContent = empresa ? "Editar Empresa" : "Nova Empresa";
   els.eNome.value = empresa ? empresa.nm_empresa : "";
   els.eApelido.value = empresa ? empresa.nm_apelido_empresa : "";
-  els.eCnpj.value = empresa ? (empresa.nm_cnpj_empresa || "") : "";
+  els.eCnpj.value = empresa ? formatCnpj(empresa.nm_cnpj_empresa) : "";
   els.eAtiva.checked = empresa ? Boolean(empresa.is_active_empresa) : true;
 
   els.empresaModalBackdrop.classList.remove("hidden");
@@ -384,6 +384,27 @@ function openDeleteEmpresaModal(empresa) {
 function closeDeleteEmpresaModal() {
   els.deleteEmpresaModalBackdrop.classList.add("hidden");
   state.deletingEmpresa = null;
+}
+
+function formatCnpj(value) {
+  const digits = (value || "").replace(/\D/g, "").slice(0, 14);
+
+  if (digits.length <= 2) return digits;
+  if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
+  if (digits.length <= 8) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5)}`;
+  }
+  if (digits.length <= 12) {
+    return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8)}`;
+  }
+  return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
+}
+
+const eCnpjInput = document.getElementById("eCnpj");
+if (eCnpjInput) {
+  eCnpjInput.addEventListener("input", (event) => {
+    event.target.value = formatCnpj(event.target.value);
+  });
 }
 
 els.usuarioForm.addEventListener("submit", async (e) => {
@@ -430,10 +451,12 @@ els.empresaForm.addEventListener("submit", async (e) => {
   els.saveEmpresaBtn.disabled = true;
 
   const isEditing = Boolean(state.editingEmpresaId);
+  const cnpjDigits = els.eCnpj.value.replace(/\D/g, "");
+  
   const payload = {
     nmEmpresa: els.eNome.value.trim(),
     nmApelidoEmpresa: els.eApelido.value.trim().toLowerCase(),
-    nmCnpjEmpresa: els.eCnpj.value.trim(),
+    nmCnpjEmpresa: cnpjDigits || null,
     isActiveEmpresa: els.eAtiva.checked
   };
 

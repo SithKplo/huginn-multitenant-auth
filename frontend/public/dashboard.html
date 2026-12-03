@@ -199,7 +199,14 @@
       <input id="eApelido" name="nmApelidoEmpresa" type="text" placeholder="ex: feni" required />
 
       <label for="eCnpj">CNPJ</label>
-      <input id="eCnpj" name="nmCnpjEmpresa" type="text" placeholder="00.000.000/0000-00" />
+      <input
+        id="eCnpj"
+        name="nmCnpjEmpresa"
+        type="text"
+        inputmode="numeric"
+        maxlength="18"
+        placeholder="00.000.000/0000-00"
+      />
 
       <label class="checkbox-row">
         <input id="eAtiva" name="isActiveEmpresa" type="checkbox" checked />

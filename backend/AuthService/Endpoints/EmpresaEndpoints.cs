@@ -50,7 +50,8 @@ public static class EmpresaEndpoints
 
             var nmEmpresa = req.NmEmpresa!.Trim();
             var nmApelido = req.NmApelidoEmpresa!.Trim().ToLowerInvariant();
-            var nmCnpj = (req.NmCnpjEmpresa ?? string.Empty).Trim();
+            //var nmCnpj = (req.NmCnpjEmpresa ?? string.Empty).Replace(/\D/g,"").Trim();
+            var nmCnpj = new string((req.NmCnpjEmpresa ?? string.Empty).Where(char.IsDigit).ToArray());
 
             await using var conn = await db.OpenConnectionAsync(ct);
 

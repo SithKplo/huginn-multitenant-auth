@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Painel Administrativo — Huginn Multiempresa</title>
+  <link rel="stylesheet" href="/css/styles.css" />
+</head>
+<body class="app-shell">
+  <header class="topbar">
+    <div class="topbar-left">
+      <div class="topbar-brand">Huginn Admin</div>
+      <div class="tenant-pill" id="tenantPill">Carregando empresa...</div>
+    </div>
+    <div class="topbar-right">
+      <div class="user-summary">
+        <strong id="headerUserName">-</strong>
+        <span id="headerUserMeta">-</span>
+      </div>
+      <span class="badge badge-role" id="headerRoleBadge">-</span>
+      <button class="btn btn-ghost btn-sm" id="logoutBtn" type="button">Sair</button>
+    </div>
+  </header>
+
+  <nav class="nav-bar" aria-label="Navegação principal">
+    <button class="nav-tab" data-tab="overview" type="button">Visão Geral</button>
+    <button class="nav-tab hidden" data-tab="usuarios" id="tabBtnUsuarios" type="button">Usuários</button>
+    <button class="nav-tab hidden" data-tab="empresas" id="tabBtnEmpresas" type="button">Empresas</button>
+  </nav>
+
+  <main class="main-content">
+    <div class="banner hidden" id="globalBanner"></div>
+
+    <!-- Visão Geral -->
+    <section class="panel hidden" id="view-overview">
+      <div class="panel-header">
+        <div>
+          <h2>Sessão Multiempresa</h2>
+          <p>Informações da empresa e do usuário autenticados via JWT.</p>
+        </div>
+      </div>
+
+      <div class="info-grid">
+        <div class="info-card">
+          <div class="k">Empresa Ativa</div>
+          <div class="v" id="ovEmpresaNome">-</div>
+        </div>
+        <div class="info-card">
+          <div class="k">Apelido (Tenant)</div>
+          <div class="v" id="ovEmpresaApelido">-</div>
+        </div>
+        <div class="info-card">
+          <div class="k">CNPJ</div>
+          <div class="v" id="ovEmpresaCnpj">-</div>
+        </div>
+        <div class="info-card">
+          <div class="k">Usuário Autenticado</div>
+          <div class="v" id="ovUsuarioNome">-</div>
+        </div>
+        <div class="info-card">
+          <div class="k">E-mail</div>
+          <div class="v" id="ovUsuarioEmail">-</div>
+        </div>
+        <div class="info-card">
+          <div class="k">Perfil de Acesso</div>
+          <div class="v" id="ovUsuarioRole">-</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Usuários -->
+    <section class="panel hidden" id="view-usuarios">
+      <div class="panel-header">
+        <div>
+          <h2>Usuários da Empresa</h2>
+          <p id="usuariosSubtitle">Gerencie os usuários vinculados à sua empresa.</p>
+        </div>
+        <button class="btn btn-primary" id="newUsuarioBtn" type="button">+ Novo Usuário</button>
+      </div>
+
+      <div class="toolbar">
+        <input id="usuarioSearch" type="search" placeholder="Buscar por nome ou e-mail..." />
+        <select id="usuarioStatusFilter" aria-label="Filtrar status de usuários">
+          <option value="all">Todos os status</option>
+          <option value="active">Somente ativos</option>
+          <option value="inactive">Somente inativos</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Nome</th>
+              <th>E-mail</th>
+              <th>Perfil</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="usuariosTbody"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- Empresas -->
+    <section class="panel hidden" id="view-empresas">
+      <div class="panel-header">
+        <div>
+          <h2>Empresas (Tenants)</h2>
+          <p>Cadastro e manutenção de empresas habilitadas na plataforma.</p>
+        </div>
+        <button class="btn btn-primary" id="newEmpresaBtn" type="button">+ Nova Empresa</button>
+      </div>
+
+      <div class="toolbar">
+        <input id="empresaSearch" type="search" placeholder="Buscar por nome, apelido ou CNPJ..." />
+        <select id="empresaStatusFilter" aria-label="Filtrar status de empresas">
+          <option value="all">Todos os status</option>
+          <option value="active">Somente ativas</option>
+          <option value="inactive">Somente inativas</option>
+        </select>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Razão Social</th>
+              <th>Apelido</th>
+              <th>CNPJ</th>
+              <th>Status</th>
+              <th>Ações</th>
+            </tr>
+          </thead>
+          <tbody id="empresasTbody"></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal Usuário -->
+  <div class="modal-backdrop hidden" id="usuarioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="usuarioModalTitle">
+    <form class="modal" id="usuarioForm">
+      <div class="modal-header">
+        <h3 id="usuarioModalTitle">Novo Usuário</h3>
+        <button class="btn btn-ghost btn-sm" id="closeUsuarioModalBtn" type="button">Fechar</button>
+      </div>
+
+      <div class="banner banner-err hidden" id="usuarioModalErr"></div>
+
+      <label for="uNome">Nome Completo</label>
+      <input id="uNome" name="nmUsuario" type="text" required />
+
+      <label for="uEmail">E-mail</label>
+      <input id="uEmail" name="dsEmailUsuario" type="email" required />
+
+      <label for="uSenha">Senha</label>
+      <input id="uSenha" name="dsPasswordUsuario" type="password" autocomplete="new-password" />
+      <span class="hint" id="uSenhaHint">Obrigatória no cadastro (hash BCrypt gerado no servidor).</span>
+
+      <label for="uRole">Perfil</label>
+      <select id="uRole" name="dsRoleUsuario">
+        <option value="user">user</option>
+        <option value="admin">admin</option>
+        <option value="master">master</option>
+      </select>
+
+      <label class="checkbox-row">
+        <input id="uAtivo" name="isActiveUsuario" type="checkbox" checked />
+        <span>Usuário ativo</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelUsuarioBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="saveUsuarioBtn" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal Empresa -->
+  <div class="modal-backdrop hidden" id="empresaModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="empresaModalTitle">
+    <form class="modal" id="empresaForm">
+      <div class="modal-header">
+        <h3 id="empresaModalTitle">Nova Empresa</h3>
+        <button class="btn btn-ghost btn-sm" id="closeEmpresaModalBtn" type="button">Fechar</button>
+      </div>
+
+      <div class="banner banner-err hidden" id="empresaModalErr"></div>
+
+      <label for="eNome">Razão Social / Nome</label>
+      <input id="eNome" name="nmEmpresa" type="text" placeholder="ex: FE/NI Consulting" required />
+
+      <label for="eApelido">Apelido (identificador de login)</label>
+      <input id="eApelido" name="nmApelidoEmpresa" type="text" placeholder="ex: feni" required />
+
+      <label for="eCnpj">CNPJ</label>
+      <input id="eCnpj" name="nmCnpjEmpresa" type="text" placeholder="00.000.000/0000-00" />
+
+      <label class="checkbox-row">
+        <input id="eAtiva" name="isActiveEmpresa" type="checkbox" checked />
+        <span>Empresa ativa</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelEmpresaBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="saveEmpresaBtn" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <script src="/config.js"></script>
+  <script type="module" src="/js/dashboard.js"></script>
+</body>
+</html>

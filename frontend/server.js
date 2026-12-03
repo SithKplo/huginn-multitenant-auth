@@ -10,7 +10,10 @@ const PORT = process.env.PORT || 3000;
 const AUTH_API_URL = process.env.AUTH_API_URL || "http://localhost:5080";
 
 app.get("/config.js", (_req, res) => {
-  res.type("application/javascript").send(`window.__AUTH_CONFIG__ = { apiUrl: "${AUTH_API_URL}" };`);
+  res
+    .set("Cache-Control", "no-store")
+    .type("application/javascript")
+    .send(`window.__AUTH_CONFIG__ = { apiUrl: ${JSON.stringify(AUTH_API_URL)} };`);
 });
 
 app.use(express.static(path.join(__dirname, "public")));

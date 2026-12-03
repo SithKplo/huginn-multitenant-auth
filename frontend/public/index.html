@@ -4,83 +4,60 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Login — Huginn Multiempresa</title>
-  <style>
-    * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      min-height: 100vh;
-      display: grid;
-      place-items: center;
-      font-family: system-ui, -apple-system, sans-serif;
-      background: #0d0f13;
-      color: #f4f4f5;
-    }
-    .card {
-      width: 100%;
-      max-width: 390px;
-      background: #161920;
-      border: 1px solid #272c38;
-      border-radius: 12px;
-      padding: 28px;
-    }
-    h1 { margin: 0 0 6px; font-size: 1.3rem; }
-    p { margin: 0 0 20px; color: #a1a1aa; font-size: 0.9rem; }
-    label { display: block; font-size: 0.85rem; margin-bottom: 6px; color: #d4d4d8; }
-    input {
-      width: 100%;
-      padding: 10px 12px;
-      margin-bottom: 14px;
-      border-radius: 8px;
-      border: 1px solid #303646;
-      background: #0f1116;
-      color: #fff;
-      font-size: 0.95rem;
-    }
-    button {
-      width: 100%;
-      padding: 11px;
-      border: 0;
-      border-radius: 8px;
-      background: #2563eb;
-      color: #fff;
-      font-weight: 600;
-      font-size: 0.95rem;
-      cursor: pointer;
-    }
-    button:hover { background: #1d4ed8; }
-    .msg { margin-top: 14px; font-size: 0.85rem; min-height: 20px; }
-    .err { color: #f87171; }
-    .ok { color: #4ade80; }
-  </style>
+  <link rel="stylesheet" href="/css/styles.css" />
 </head>
-<body>
+<body class="auth-page">
   <form class="card" id="loginForm">
+    <div class="brand-tag">Huginn Platform</div>
     <h1>Acesso Multiempresa</h1>
-    <p>Informe o apelido da empresa e suas credenciais.</p>
+    <p class="subtitle">Informe o apelido da empresa e suas credenciais.</p>
 
     <label for="nmApelidoEmpresa">Apelido da Empresa</label>
-    <input id="nmApelidoEmpresa" name="nmApelidoEmpresa" placeholder="ex: feni" required />
+    <input id="nmApelidoEmpresa" name="nmApelidoEmpresa" type="text" placeholder="ex: feni" autocomplete="organization" required />
 
     <label for="dsEmailUsuario">E-mail</label>
-    <input id="dsEmailUsuario" name="dsEmailUsuario" type="email" placeholder="usuario@empresa.com" required />
+    <input id="dsEmailUsuario" name="dsEmailUsuario" type="email" placeholder="usuario@empresa.com" autocomplete="email" required />
 
     <label for="dsPasswordUsuario">Senha</label>
-    <input id="dsPasswordUsuario" name="dsPasswordUsuario" type="password" placeholder="••••••••" required />
+    <input id="dsPasswordUsuario" name="dsPasswordUsuario" type="password" placeholder="••••••••" autocomplete="current-password" required />
 
-    <button type="submit">Entrar</button>
+    <button class="btn btn-primary btn-block" id="submitBtn" type="submit">Entrar</button>
     <div class="msg" id="msg"></div>
   </form>
 
   <script src="/config.js"></script>
-  <script>
+  <script type="module">
+    import { apiFetch, clearSession, getApiBaseUrl, getSession, saveSession } from "/js/api.js";
+
     const form = document.getElementById("loginForm");
     const msg = document.getElementById("msg");
-    const apiUrl = (window.__AUTH_CONFIG__?.apiUrl || "").replace(/\/$/, "");
+    const submitBtn = document.getElementById("submitBtn");
+
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("expired") === "1") {
+      msg.className = "msg err";
+      msg.textContent = "Sua sessão expirou. Faça login novamente.";
+    }
+
+    async function checkExistingSession() {
+      const session = getSession();
+      if (!session) return;
+
+      try {
+        await apiFetch("/api/auth/me", { skipAuthRedirect: true });
+        window.location.replace("/dashboard.html");
+      } catch {
+        clearSession();
+      }
+    }
+
+    checkExistingSession();
 
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       msg.className = "msg";
       msg.textContent = "Validando credenciais...";
+      submitBtn.disabled = true;
 
       const payload = {
         nmApelidoEmpresa: form.nmApelidoEmpresa.value.trim(),
@@ -89,7 +66,7 @@
       };
 
       try {
-        const res = await fetch(`${apiUrl}/api/auth/login`, {
+        const res = await fetch(`${getApiBaseUrl()}/api/auth/login`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
@@ -102,15 +79,16 @@
         }
 
         const data = await res.json();
-        sessionStorage.setItem("huginn_token", data.token);
-        sessionStorage.setItem("huginn_empresa", JSON.stringify(data.empresa));
-        sessionStorage.setItem("huginn_usuario", JSON.stringify(data.usuario));
+        saveSession(data);
 
         msg.className = "msg ok";
         msg.textContent = `Login realizado: ${data.usuario.nm_usuario} (${data.empresa.nm_empresa}).`;
+        window.location.replace("/dashboard.html");
       } catch {
         msg.className = "msg err";
         msg.textContent = "Não foi possível conectar ao serviço de autenticação.";
+      } finally {
+        submitBtn.disabled = false;
       }
     });
   </script>

@@ -52,6 +52,7 @@ public sealed record EmpresaResponse(
 public sealed record UsuarioResponse(
     [property: JsonPropertyName("id_usuario")] Guid IdUsuario,
     [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("nm_apelido_empresa")] string NmApelidoEmpresa,
     [property: JsonPropertyName("nm_usuario")] string NmUsuario,
     [property: JsonPropertyName("ds_email_usuario")] string DsEmailUsuario,
     [property: JsonPropertyName("ds_role_usuario")] string DsRoleUsuario,

@@ -191,8 +191,10 @@ function renderUsuariosTable() {
   }
 
   filtered.forEach((u) => {
+    //console.log("Rendering user:", u); // Debugging line to check user data
     const tr = document.createElement("tr");
     tr.appendChild(createTextCell(u.nm_usuario));
+    tr.appendChild(createTextCell(u.nm_apelido_empresa));
     tr.appendChild(createTextCell(u.ds_email_usuario));
 
     const roleTd = document.createElement("td");

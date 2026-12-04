@@ -35,15 +35,17 @@ public static class UsuarioEndpoints
 
             const string sql = """
                 SELECT
-                    id_usuario AS IdUsuario,
-                    id_empresa AS IdEmpresa,
-                    nm_usuario AS NmUsuario,
-                    ds_email_usuario AS DsEmailUsuario,
-                    ds_role_usuario AS DsRoleUsuario,
-                    is_active_usuario AS IsActiveUsuario
-                FROM tb_usuarios
-                WHERE id_empresa = @IdEmpresa
-                ORDER BY nm_usuario;
+                    tb_u.id_usuario AS IdUsuario,
+                    tb_u.id_empresa AS IdEmpresa,
+                    tb_e.nm_apelido_empresa AS NmApelidoEmpresa,
+                    tb_u.nm_usuario AS NmUsuario,
+                    tb_u.ds_email_usuario AS DsEmailUsuario,
+                    tb_u.ds_role_usuario AS DsRoleUsuario,
+                    tb_u.is_active_usuario AS IsActiveUsuario
+                FROM tb_usuarios tb_u
+                INNER JOIN tb_empresas tb_e ON tb_u.id_empresa = tb_e.id_empresa
+                WHERE tb_u.id_empresa = @IdEmpresa
+                ORDER BY tb_u.nm_usuario;
                 """;
 
             var usuarios = await conn.QueryAsync<UsuarioResponse>(sql, new { IdEmpresa = idEmpresa });

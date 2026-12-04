@@ -26,11 +26,47 @@
     </div>
   </header>
 
-  <nav class="nav-bar" aria-label="Navegação principal">
-    <button class="nav-tab" data-tab="overview" type="button">Visão Geral</button>
-    <button class="nav-tab hidden" data-tab="usuarios" id="tabBtnUsuarios" type="button">Usuários</button>
-    <button class="nav-tab hidden" data-tab="empresas" id="tabBtnEmpresas" type="button">Empresas</button>
-  </nav>
+<div class="workspace-shell">
+    <aside class="sidebar" id="sidebar" aria-label="Navegação lateral">
+      <div class="sidebar-top">
+        <span class="sidebar-title">Menu</span>
+        <button
+          class="btn btn-ghost btn-sm sidebar-toggle"
+          id="toggleSidebarBtn"
+          type="button"
+          title="Recolher ou expandir menu"
+          aria-label="Recolher ou expandir menu"
+        >
+          &#9776;
+        </button>
+      </div>
+
+      <nav class="sidebar-nav">
+        <button class="nav-tab" data-tab="overview" type="button" title="Visão Geral">
+          <span class="nav-icon" aria-hidden="true">◉</span>
+          <span class="nav-label">Visão Geral</span>
+        </button>
+        <button class="nav-tab hidden" data-tab="usuarios" id="tabBtnUsuarios" type="button" title="Usuários">
+          <span class="nav-icon" aria-hidden="true">👤</span>
+          <span class="nav-label">Usuários</span>
+        </button>
+        <button class="nav-tab hidden" data-tab="empresas" id="tabBtnEmpresas" type="button" title="Empresas">
+          <span class="nav-icon" aria-hidden="true">🏢</span>
+          <span class="nav-label">Empresas</span>
+        </button>
+        <button class="nav-tab hidden" data-tab="configuracao" id="tabBtnConfiguracao" type="button" title="Configuração">
+          <span class="nav-icon" aria-hidden="true">⚙️</span>
+          <span class="nav-label">Configuração</span>
+        </button>      
+      </nav>
+
+      <div class="sidebar-bottom">
+        <span class="sidebar-version-full">Version 1.0</span>
+        <span class="sidebar-version-short">v1.0</span>
+      </div>
+      
+
+    </aside>
 
   <main class="main-content">
     <div class="banner hidden" id="globalBanner"></div>
@@ -126,7 +162,7 @@
           <option value="inactive">Somente inativas</option>
         </select>
       </div>
-
+     
       <div class="table-wrap">
         <table>
           <thead>
@@ -140,6 +176,17 @@
           </thead>
           <tbody id="empresasTbody"></tbody>
         </table>
+      </div>
+    </section>
+
+    <!-- Configuração -->
+    <section class="panel hidden" id="view-configuracao">
+      <div class="panel-header">
+        <div>
+          <h2>Configuração</h2>
+          <p>Gerencie as configurações da plataforma.</p>
+        </div>
+        <button class="btn btn-primary" id="newEmpresaBtn" type="button">+ Nova Empresa</button>
       </div>
     </section>
   </main>

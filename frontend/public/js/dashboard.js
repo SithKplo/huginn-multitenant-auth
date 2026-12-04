@@ -25,6 +25,7 @@ const els = {
   logoutBtn: document.getElementById("logoutBtn"),
   tabBtnUsuarios: document.getElementById("tabBtnUsuarios"),
   tabBtnEmpresas: document.getElementById("tabBtnEmpresas"),
+  tabBtnConfiguracao: document.getElementById("tabBtnConfiguracao"),
   globalBanner: document.getElementById("globalBanner"),
   // Overview
   ovEmpresaNome: document.getElementById("ovEmpresaNome"),
@@ -73,7 +74,11 @@ const els = {
   deleteEmpresaMessage: document.getElementById("deleteEmpresaMessage"),
   closeDeleteEmpresaModalBtn: document.getElementById("closeDeleteEmpresaModalBtn"),
   cancelDeleteEmpresaBtn: document.getElementById("cancelDeleteEmpresaBtn"),
-  confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn")
+  confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn"),
+
+  sidebar: document.getElementById("sidebar"),
+  toggleSidebarBtn: document.getElementById("toggleSidebarBtn"),
+  logoutBtn: document.getElementById("logoutBtn")
 };
 
 function showBanner(type, text) {
@@ -119,6 +124,7 @@ function renderSessionHeader() {
   const superadmin = isSuperAdminRole(role);
   els.tabBtnUsuarios.classList.toggle("hidden", !admin);
   els.tabBtnEmpresas.classList.toggle("hidden", !superadmin);
+  els.tabBtnConfiguracao.classList.toggle("hidden", !superadmin);
 }
 
 function switchTab(tab) {
@@ -600,6 +606,19 @@ async function init() {
       ? "usuarios"
       : "overview";
   switchTab(defaultTab);
+
+  const SIDEBAR_COLLAPSED_KEY = "huginn_sidebar_collapsed";
+
+  if (els.toggleSidebarBtn && els.sidebar) {
+    const savedCollapsed = sessionStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
+    els.sidebar.classList.toggle("collapsed", savedCollapsed);
+
+    els.toggleSidebarBtn.addEventListener("click", () => {
+      const isCollapsed = els.sidebar.classList.toggle("collapsed");
+      sessionStorage.setItem(SIDEBAR_COLLAPSED_KEY, isCollapsed ? "1" : "0");
+    });
+  }
+
 }
 
 init();

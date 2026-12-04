@@ -7,9 +7,9 @@ export function getApiBaseUrl() {
 }
 
 export function getSession() {
-  const token = localStorage.getItem(TOKEN_KEY) || sessionStorage.getItem(TOKEN_KEY);
-  const empresaRaw = localStorage.getItem(EMPRESA_KEY) || sessionStorage.getItem(EMPRESA_KEY);
-  const usuarioRaw = localStorage.getItem(USUARIO_KEY) || sessionStorage.getItem(USUARIO_KEY);
+  const token = sessionStorage.getItem(TOKEN_KEY);
+  const empresaRaw = sessionStorage.getItem(EMPRESA_KEY);
+  const usuarioRaw = sessionStorage.getItem(USUARIO_KEY);
 
   if (!token || !empresaRaw || !usuarioRaw) {
     return null;
@@ -28,19 +28,12 @@ export function getSession() {
 }
 
 export function saveSession(data) {
-  localStorage.setItem(TOKEN_KEY, data.token);
-  localStorage.setItem(EMPRESA_KEY, JSON.stringify(data.empresa));
-  localStorage.setItem(USUARIO_KEY, JSON.stringify(data.usuario));
-
   sessionStorage.setItem(TOKEN_KEY, data.token);
   sessionStorage.setItem(EMPRESA_KEY, JSON.stringify(data.empresa));
   sessionStorage.setItem(USUARIO_KEY, JSON.stringify(data.usuario));
 }
 
 export function updateSessionContext(empresa, usuario) {
-  localStorage.setItem(EMPRESA_KEY, JSON.stringify(empresa));
-  localStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
-
   sessionStorage.setItem(EMPRESA_KEY, JSON.stringify(empresa));
   sessionStorage.setItem(USUARIO_KEY, JSON.stringify(usuario));
 }

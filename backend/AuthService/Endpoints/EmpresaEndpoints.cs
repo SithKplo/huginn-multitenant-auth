@@ -91,6 +91,15 @@ public static class EmpresaEndpoints
                     is_active_empresa AS IsActiveEmpresa;
                 """;
 
+            var cnpjDigits = string.IsNullOrWhiteSpace(req.NmCnpjEmpresa)
+                ? null
+                : new string(req.NmCnpjEmpresa.Where(char.IsDigit).ToArray());
+
+            if (!IsValidCnpj(cnpjDigits))
+            {
+                return Results.BadRequest(new { error = "CNPJ inválido." });
+            }
+
             var created = await conn.QuerySingleAsync<EmpresaResponse>(insertSql, new
             {
                 IdEmpresa = idEmpresa,
@@ -157,6 +166,15 @@ public static class EmpresaEndpoints
                     COALESCE(nm_cnpj_empresa, '') AS NmCnpjEmpresa,
                     is_active_empresa AS IsActiveEmpresa;
                 """;
+
+            var cnpjDigits = string.IsNullOrWhiteSpace(req.NmCnpjEmpresa)
+                ? null
+                : new string(req.NmCnpjEmpresa.Where(char.IsDigit).ToArray());
+
+            if (!IsValidCnpj(cnpjDigits))
+            {
+                return Results.BadRequest(new { error = "CNPJ inválido." });
+            }
 
             var updated = await conn.QueryFirstOrDefaultAsync<EmpresaResponse>(updateSql, new
             {
@@ -235,5 +253,38 @@ public static class EmpresaEndpoints
             return "Apelido da empresa é obrigatório.";
 
         return null;
+    }
+
+    private static bool IsValidCnpj(string? rawCnpj)
+    {
+        if (string.IsNullOrWhiteSpace(rawCnpj))
+            return false;
+
+        var digits = new string(rawCnpj.Where(char.IsDigit).ToArray());
+        if (digits.Length != 14)
+            return false;
+
+        if (digits.Distinct().Count() == 1)
+            return false;
+
+        int[] weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+        int[] weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+        static int CalcDigit(string baseDigits, int[] weights)
+        {
+            var sum = 0;
+            for (var i = 0; i < weights.Length; i++)
+                sum += (baseDigits[i] - '0') * weights[i];
+
+            var remainder = sum % 11;
+            return remainder < 2 ? 0 : 11 - remainder;
+        }
+
+        var d1 = CalcDigit(digits[..12], weights1);
+        if (d1 != (digits[12] - '0'))
+            return false;
+
+        var d2 = CalcDigit(digits[..13], weights2);
+        return d2 == (digits[13] - '0');
     }
 }

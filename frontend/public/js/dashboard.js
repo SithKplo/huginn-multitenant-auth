@@ -402,6 +402,30 @@ function formatCnpj(value) {
   return `${digits.slice(0, 2)}.${digits.slice(2, 5)}.${digits.slice(5, 8)}/${digits.slice(8, 12)}-${digits.slice(12)}`;
 }
 
+function isValidCnpj(value) {
+  const digits = (value || "").replace(/\D/g, "");
+
+  if (digits.length !== 14) return false;
+  if (/^(\d)\1{13}$/.test(digits)) return false;
+
+  const calcDigit = (base, weights) => {
+    const sum = base
+      .split("")
+      .reduce((acc, digit, idx) => acc + Number(digit) * weights[idx], 0);
+    const remainder = sum % 11;
+    return remainder < 2 ? 0 : 11 - remainder;
+  };
+
+  const weights1 = [5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+  const weights2 = [6, 5, 4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2];
+
+  const digit1 = calcDigit(digits.slice(0, 12), weights1);
+  if (digit1 !== Number(digits[12])) return false;
+
+  const digit2 = calcDigit(digits.slice(0, 13), weights2);
+  return digit2 === Number(digits[13]);
+}
+
 const eCnpjInput = document.getElementById("eCnpj");
 if (eCnpjInput) {
   eCnpjInput.addEventListener("input", (event) => {
@@ -454,11 +478,18 @@ els.empresaForm.addEventListener("submit", async (e) => {
 
   const isEditing = Boolean(state.editingEmpresaId);
   const cnpjDigits = els.eCnpj.value.replace(/\D/g, "");
-  
+
+  if (!cnpjDigits || !isValidCnpj(cnpjDigits)) {
+    setModalError(els.empresaModalErr, "Informe um CNPJ válido com 14 dígitos.");
+    els.saveEmpresaBtn.disabled = false;
+    els.eCnpj.focus();
+    return;
+  }
+
   const payload = {
     nmEmpresa: els.eNome.value.trim(),
     nmApelidoEmpresa: els.eApelido.value.trim().toLowerCase(),
-    nmCnpjEmpresa: cnpjDigits || null,
+    nmCnpjEmpresa: cnpjDigits,
     isActiveEmpresa: els.eAtiva.checked
   };
 
@@ -508,17 +539,19 @@ els.newEmpresaBtn.addEventListener("click", () => openEmpresaModal());
 els.closeEmpresaModalBtn.addEventListener("click", closeEmpresaModal);
 els.cancelEmpresaBtn.addEventListener("click", closeEmpresaModal);
 
-els.usuarioModalBackdrop.addEventListener("click", (e) => {
-  if (e.target === els.usuarioModalBackdrop) closeUsuarioModal();
-});
-els.empresaModalBackdrop.addEventListener("click", (e) => {
-  if (e.target === els.empresaModalBackdrop) closeEmpresaModal();
-});
+//els.usuarioModalBackdrop.addEventListener("click", (e) => {
+//  if (e.target === els.usuarioModalBackdrop) closeUsuarioModal();
+//});
+//els.empresaModalBackdrop.addEventListener("click", (e) => {
+//  if (e.target === els.empresaModalBackdrop) closeEmpresaModal();
+//});
+
 els.closeDeleteEmpresaModalBtn.addEventListener("click", closeDeleteEmpresaModal);
 els.cancelDeleteEmpresaBtn.addEventListener("click", closeDeleteEmpresaModal);
-els.deleteEmpresaModalBackdrop.addEventListener("click", (e) => {
-  if (e.target === els.deleteEmpresaModalBackdrop) closeDeleteEmpresaModal();
-});
+
+//els.deleteEmpresaModalBackdrop.addEventListener("click", (e) => {
+//  if (e.target === els.deleteEmpresaModalBackdrop) closeDeleteEmpresaModal();
+//});
 
 els.confirmDeleteEmpresaBtn.addEventListener("click", async () => {
   if (!state.deletingEmpresa) return;

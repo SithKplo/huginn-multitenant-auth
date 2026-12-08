@@ -26,7 +26,7 @@
     </div>
   </header>
 
-<div class="workspace-shell">
+  <div class="workspace-shell">
     <aside class="sidebar" id="sidebar" aria-label="Navegação lateral">
       <div class="sidebar-top">
         <span class="sidebar-title">Menu</span>
@@ -57,139 +57,160 @@
         <button class="nav-tab hidden" data-tab="configuracao" id="tabBtnConfiguracao" type="button" title="Configuração">
           <span class="nav-icon" aria-hidden="true">⚙️</span>
           <span class="nav-label">Configuração</span>
-        </button>      
+        </button>
       </nav>
 
       <div class="sidebar-bottom">
         <span class="sidebar-version-full">Version 1.0</span>
         <span class="sidebar-version-short">v1.0</span>
       </div>
-      
-
     </aside>
 
-  <main class="main-content">
-    <div class="banner hidden" id="globalBanner"></div>
+    <main class="main-content">
+      <div class="banner hidden" id="globalBanner"></div>
 
-    <!-- Visão Geral -->
-    <section class="panel hidden" id="view-overview">
-      <div class="panel-header">
-        <div>
-          <h2>Sessão Multiempresa</h2>
-          <p>Informações da empresa e do usuário autenticados via JWT.</p>
+      <!-- Visão Geral -->
+      <section class="panel hidden" id="view-overview">
+        <div class="panel-header">
+          <div>
+            <h2>Sessão Multiempresa</h2>
+            <p>Informações da empresa e do usuário autenticados via JWT.</p>
+          </div>
         </div>
-      </div>
 
-      <div class="info-grid">
-        <div class="info-card">
-          <div class="k">Empresa Ativa</div>
-          <div class="v" id="ovEmpresaNome">-</div>
+        <div class="info-grid">
+          <div class="info-card">
+            <div class="k">Empresa Ativa</div>
+            <div class="v" id="ovEmpresaNome">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Apelido (Tenant)</div>
+            <div class="v" id="ovEmpresaApelido">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">CNPJ</div>
+            <div class="v" id="ovEmpresaCnpj">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Usuário Autenticado</div>
+            <div class="v" id="ovUsuarioNome">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">E-mail</div>
+            <div class="v" id="ovUsuarioEmail">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Perfil de Acesso</div>
+            <div class="v" id="ovUsuarioRole">-</div>
+          </div>
         </div>
-        <div class="info-card">
-          <div class="k">Apelido (Tenant)</div>
-          <div class="v" id="ovEmpresaApelido">-</div>
-        </div>
-        <div class="info-card">
-          <div class="k">CNPJ</div>
-          <div class="v" id="ovEmpresaCnpj">-</div>
-        </div>
-        <div class="info-card">
-          <div class="k">Usuário Autenticado</div>
-          <div class="v" id="ovUsuarioNome">-</div>
-        </div>
-        <div class="info-card">
-          <div class="k">E-mail</div>
-          <div class="v" id="ovUsuarioEmail">-</div>
-        </div>
-        <div class="info-card">
-          <div class="k">Perfil de Acesso</div>
-          <div class="v" id="ovUsuarioRole">-</div>
-        </div>
-      </div>
-    </section>
+      </section>
 
-    <!-- Usuários -->
-    <section class="panel hidden" id="view-usuarios">
-      <div class="panel-header">
-        <div>
-          <h2>Usuários da Empresa</h2>
-          <p id="usuariosSubtitle">Gerencie os usuários vinculados à sua empresa.</p>
+      <!-- Usuários -->
+      <section class="panel hidden" id="view-usuarios">
+        <div class="panel-header">
+          <div>
+            <h2>Usuários da Empresa</h2>
+            <p id="usuariosSubtitle">Gerencie os usuários vinculados à sua empresa.</p>
+          </div>
+          <button class="btn btn-primary" id="newUsuarioBtn" type="button">+ Novo Usuário</button>
         </div>
-        <button class="btn btn-primary" id="newUsuarioBtn" type="button">+ Novo Usuário</button>
-      </div>
 
-      <div class="toolbar">
-        <input id="usuarioSearch" type="search" placeholder="Buscar por nome ou e-mail..." />
-        <select id="usuarioStatusFilter" aria-label="Filtrar status de usuários">
-          <option value="all">Todos os status</option>
-          <option value="active">Somente ativos</option>
-          <option value="inactive">Somente inativos</option>
-        </select>
-      </div>
-
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Nome</th>
-              <th>Empresa</th>
-              <th>E-mail</th>
-              <th>Perfil</th>
-              <th>Status</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody id="usuariosTbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Empresas -->
-    <section class="panel hidden" id="view-empresas">
-      <div class="panel-header">
-        <div>
-          <h2>Empresas (Tenants)</h2>
-          <p>Cadastro e manutenção de empresas habilitadas na plataforma.</p>
+        <div class="toolbar">
+          <input id="usuarioSearch" type="search" placeholder="Buscar por nome ou e-mail..." />
+          <select id="usuarioStatusFilter" aria-label="Filtrar status de usuários">
+            <option value="all">Todos os status</option>
+            <option value="active">Somente ativos</option>
+            <option value="inactive">Somente inativos</option>
+          </select>
         </div>
-        <button class="btn btn-primary" id="newEmpresaBtn" type="button">+ Nova Empresa</button>
-      </div>
 
-      <div class="toolbar">
-        <input id="empresaSearch" type="search" placeholder="Buscar por nome, apelido ou CNPJ..." />
-        <select id="empresaStatusFilter" aria-label="Filtrar status de empresas">
-          <option value="all">Todos os status</option>
-          <option value="active">Somente ativas</option>
-          <option value="inactive">Somente inativas</option>
-        </select>
-      </div>
-     
-      <div class="table-wrap">
-        <table>
-          <thead>
-            <tr>
-              <th>Razão Social</th>
-              <th>Apelido</th>
-              <th>CNPJ</th>
-              <th>Status</th>
-              <th>Ações</th>
-            </tr>
-          </thead>
-          <tbody id="empresasTbody"></tbody>
-        </table>
-      </div>
-    </section>
-
-    <!-- Configuração -->
-    <section class="panel hidden" id="view-configuracao">
-      <div class="panel-header">
-        <div>
-          <h2>Configuração</h2>
-          <p>Gerencie as configurações da plataforma.</p>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome</th>
+                <th>Empresa</th>
+                <th>E-mail</th>
+                <th>Perfil</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="usuariosTbody"></tbody>
+          </table>
         </div>
-        <button class="btn btn-primary" id="newEmpresaBtn" type="button">+ Nova Empresa</button>
-      </div>
-    </section>
-  </main>
+      </section>
+
+      <!-- Empresas -->
+      <section class="panel hidden" id="view-empresas">
+        <div class="panel-header">
+          <div>
+            <h2>Empresas (Tenants)</h2>
+            <p>Cadastro e manutenção de empresas habilitadas na plataforma.</p>
+          </div>
+          <button class="btn btn-primary" id="newEmpresaBtn" type="button">+ Nova Empresa</button>
+        </div>
+
+        <div class="toolbar">
+          <input id="empresaSearch" type="search" placeholder="Buscar por nome, apelido ou CNPJ..." />
+          <select id="empresaStatusFilter" aria-label="Filtrar status de empresas">
+            <option value="all">Todos os status</option>
+            <option value="active">Somente ativas</option>
+            <option value="inactive">Somente inativas</option>
+          </select>
+        </div>
+
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Razão Social</th>
+                <th>Apelido</th>
+                <th>CNPJ</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="empresasTbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Configuração -->
+      <section class="panel hidden" id="view-configuracao">
+        <div class="panel-header">
+          <div>
+            <h2>Configuração</h2>
+            <p>Gerencie as configurações da plataforma e instância da Evolution API.</p>
+          </div>
+          <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
+            <button class="btn btn-primary" id="newConfiguracaoBtn" type="button">Nova Configuração</button>
+            <button class="btn btn-danger" id="delConfiguracaoBtn" type="button" style="display: none;">Excluir Configuração</button>
+          </div>
+        </div>
+
+        <div class="info-grid" id="configuracaoStatusGrid">
+          <div class="info-card">
+            <div class="k">Empresa (Tenant)</div>
+            <div class="v" id="cfgEmpresaNome">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Instância Evolution</div>
+            <div class="v" id="cfgInstanciaNome">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Status Conexão</div>
+            <div class="v" id="cfgStatusConexao">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Integração</div>
+            <div class="v" id="cfgIntegracao">WHATSAPP-BAILEYS</div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
 
   <!-- Modal Usuário -->
   <div class="modal-backdrop hidden" id="usuarioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="usuarioModalTitle">
@@ -203,6 +224,9 @@
 
       <label for="uNome">Nome Completo</label>
       <input id="uNome" name="nmUsuario" type="text" required />
+      
+      <label for="uEmpresa">Empresa</label>
+      <select id="uEmpresa" name="nmApelidoEmpresa" required></select>
 
       <label for="uEmail">E-mail</label>
       <input id="uEmail" name="dsEmailUsuario" type="email" required />
@@ -285,6 +309,35 @@
         <button class="btn btn-danger" id="confirmDeleteEmpresaBtn" type="button">Excluir</button>
       </div>
     </div>
+  </div>
+
+  <!-- Modal Configuração Evolution -->
+  <div class="modal-backdrop hidden" id="configuracaoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="configuracaoModalTitle">
+    <form class="modal" id="configuracaoForm">
+      <div class="modal-header">
+        <h3 id="configuracaoModalTitle">Criar Instância Evolution</h3>
+        <button class="btn btn-ghost btn-sm" id="closeConfiguracaoModalBtn" type="button">Fechar</button>
+      </div>
+
+      <div class="banner banner-err hidden" id="configuracaoModalErr"></div>
+
+      <label for="cfgEmpresaSelect">Empresa do Usuário Logado</label>
+      <input id="cfgEmpresaSelect" name="cfgEmpresa" type="text" readonly disabled />
+      <span class="hint">A instância será criada usando o apelido da empresa vinculada à sua sessão.</span>
+
+      <label for="cfgIntegracaoInput">Integração</label>
+      <input id="cfgIntegracaoInput" name="dsIntegracao" type="text" value="WHATSAPP-BAILEYS" readonly disabled />
+
+      <label class="checkbox-row">
+        <input id="cfgQrcodeCheckbox" name="qrcode" type="checkbox" checked disabled />
+        <span>Gerar QR Code na criação (qrcode: true)</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelConfiguracaoBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="confirmConfiguracaoBtn" type="submit">Criar Instância</button>
+      </div>
+    </form>
   </div>
 
   <script src="/config.js"></script>

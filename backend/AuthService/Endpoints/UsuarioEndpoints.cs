@@ -9,6 +9,25 @@ namespace AuthService.Endpoints;
 
 public static class UsuarioEndpoints
 {
+    private sealed record EmpresaAlvoRow(Guid IdEmpresa, string NmApelidoEmpresa, bool IsActiveEmpresa);
+    private sealed record EmpresaTokenRow(Guid IdEmpresa, string NmApelidoEmpresa);
+    private sealed record UsuarioInsertedRow(
+        Guid IdUsuario,
+        Guid IdEmpresa,
+        string NmUsuario,
+        string DsEmailUsuario,
+        string DsRoleUsuario,
+        bool IsActiveUsuario
+    );
+    private sealed record UsuarioUpdatedRow(
+        Guid IdUsuario,
+        Guid IdEmpresa,
+        string NmUsuario,
+        string DsEmailUsuario,
+        string DsRoleUsuario,
+        bool IsActiveUsuario
+    );
+
     private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
     {
         "superadmin",
@@ -31,27 +50,46 @@ public static class UsuarioEndpoints
             if (!user.TryGetEmpresaId(out var idEmpresa))
                 return Results.Unauthorized();
 
+            var isSuperAdmin = user.IsSuperAdmin();
+
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            const string sql = """
+            const string sqlAll = """
                 SELECT
-                    tb_u.id_usuario AS IdUsuario,
-                    tb_u.id_empresa AS IdEmpresa,
-                    tb_e.nm_apelido_empresa AS NmApelidoEmpresa,
-                    tb_u.nm_usuario AS NmUsuario,
-                    tb_u.ds_email_usuario AS DsEmailUsuario,
-                    tb_u.ds_role_usuario AS DsRoleUsuario,
-                    tb_u.is_active_usuario AS IsActiveUsuario
-                FROM tb_usuarios tb_u
-                INNER JOIN tb_empresas tb_e ON tb_u.id_empresa = tb_e.id_empresa
-                WHERE tb_u.id_empresa = @IdEmpresa
-                ORDER BY tb_u.nm_usuario;
+                    u.id_usuario AS IdUsuario,
+                    u.id_empresa AS IdEmpresa,
+                    COALESCE(e.nm_apelido_empresa, '') AS NmApelidoEmpresa,
+                    u.nm_usuario AS NmUsuario,
+                    u.ds_email_usuario AS DsEmailUsuario,
+                    u.ds_role_usuario AS DsRoleUsuario,
+                    u.is_active_usuario AS IsActiveUsuario
+                FROM tb_usuarios u
+                LEFT JOIN tb_empresas e ON e.id_empresa = u.id_empresa
+                ORDER BY e.nm_apelido_empresa ASC NULLS LAST, u.nm_usuario ASC;
                 """;
 
-            var usuarios = await conn.QueryAsync<UsuarioResponse>(sql, new { IdEmpresa = idEmpresa });
+            const string sqlByTenant = """
+                SELECT
+                    u.id_usuario AS IdUsuario,
+                    u.id_empresa AS IdEmpresa,
+                    COALESCE(e.nm_apelido_empresa, '') AS NmApelidoEmpresa,
+                    u.nm_usuario AS NmUsuario,
+                    u.ds_email_usuario AS DsEmailUsuario,
+                    u.ds_role_usuario AS DsRoleUsuario,
+                    u.is_active_usuario AS IsActiveUsuario
+                FROM tb_usuarios u
+                LEFT JOIN tb_empresas e ON e.id_empresa = u.id_empresa
+                WHERE u.id_empresa = @IdEmpresa
+                ORDER BY u.nm_usuario ASC;
+                """;
+
+            var usuarios = isSuperAdmin
+                ? await conn.QueryAsync<UsuarioResponse>(sqlAll)
+                : await conn.QueryAsync<UsuarioResponse>(sqlByTenant, new { IdEmpresa = idEmpresa });
+
             return Results.Ok(usuarios);
         })
-        .WithSummary("Lista usuários da empresa do token JWT")
+        .WithSummary("Lista todos os usuários para SuperAdmin ou apenas os usuários da empresa do token JWT")
         .Produces<IEnumerable<UsuarioResponse>>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status403Forbidden);
@@ -79,11 +117,65 @@ public static class UsuarioEndpoints
             if (string.IsNullOrWhiteSpace(req.DsPasswordUsuario))
                 return Results.BadRequest(new { error = "Senha é obrigatória no cadastro de usuário." });
 
+            var apelidoSolicitado = req.NmApelidoEmpresa?.Trim().ToLowerInvariant();
+            Guid targetEmpresaId;
+            string targetApelidoEmpresa;
+
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            if (!string.IsNullOrWhiteSpace(apelidoSolicitado))
+            {
+                const string empresaSql = """
+                    SELECT
+                        id_empresa AS IdEmpresa,
+                        nm_apelido_empresa AS NmApelidoEmpresa,
+                        is_active_empresa AS IsActiveEmpresa
+                    FROM tb_empresas
+                    WHERE LOWER(nm_apelido_empresa) = @Apelido
+                    LIMIT 1;
+                    """;
+
+                var empresaRow = await conn.QueryFirstOrDefaultAsync<EmpresaAlvoRow>(
+                    empresaSql,
+                    new { Apelido = apelidoSolicitado });
+
+                if (empresaRow is null)
+                    return Results.BadRequest(new { error = "Empresa informada não encontrada." });
+
+                if (!empresaRow.IsActiveEmpresa)
+                    return Results.BadRequest(new { error = "Empresa informada está inativa." });
+
+                if (empresaRow.IdEmpresa != idEmpresa && !user.IsSuperAdmin())
+                    return Results.Forbid();
+
+                targetEmpresaId = empresaRow.IdEmpresa;
+                targetApelidoEmpresa = empresaRow.NmApelidoEmpresa;
+            }
+            else
+            {
+                const string tokenEmpresaSql = """
+                    SELECT
+                        id_empresa AS IdEmpresa,
+                        nm_apelido_empresa AS NmApelidoEmpresa
+                    FROM tb_empresas
+                    WHERE id_empresa = @IdEmpresa
+                    LIMIT 1;
+                    """;
+
+                var currentEmpresa = await conn.QueryFirstOrDefaultAsync<EmpresaTokenRow>(
+                    tokenEmpresaSql,
+                    new { IdEmpresa = idEmpresa });
+
+                if (currentEmpresa is null)
+                    return Results.BadRequest(new { error = "Empresa do token não encontrada." });
+
+                targetEmpresaId = currentEmpresa.IdEmpresa;
+                targetApelidoEmpresa = currentEmpresa.NmApelidoEmpresa;
+            }
+
             var nmUsuario = req.NmUsuario!.Trim();
             var dsEmail = req.DsEmailUsuario!.Trim().ToLowerInvariant();
             var passwordHash = BCrypt.Net.BCrypt.HashPassword(req.DsPasswordUsuario, workFactor: 11);
-
-            await using var conn = await db.OpenConnectionAsync(ct);
 
             const string duplicateSql = """
                 SELECT 1
@@ -130,10 +222,10 @@ public static class UsuarioEndpoints
                     is_active_usuario AS IsActiveUsuario;
                 """;
 
-            var created = await conn.QuerySingleAsync<UsuarioResponse>(insertSql, new
+            var insertedRow = await conn.QuerySingleAsync<UsuarioInsertedRow>(insertSql, new
             {
                 IdUsuario = idUsuario,
-                IdEmpresa = idEmpresa,
+                IdEmpresa = targetEmpresaId,
                 NmUsuario = nmUsuario,
                 DsEmailUsuario = dsEmail,
                 DsPasswordUsuario = passwordHash,
@@ -141,9 +233,19 @@ public static class UsuarioEndpoints
                 req.IsActiveUsuario
             });
 
+            var created = new UsuarioResponse(
+                IdUsuario: insertedRow.IdUsuario,
+                IdEmpresa: insertedRow.IdEmpresa,
+                NmApelidoEmpresa: targetApelidoEmpresa,
+                NmUsuario: insertedRow.NmUsuario,
+                DsEmailUsuario: insertedRow.DsEmailUsuario,
+                DsRoleUsuario: insertedRow.DsRoleUsuario,
+                IsActiveUsuario: insertedRow.IsActiveUsuario
+            );
+
             return Results.Created($"/api/usuarios/{created.IdUsuario}", created);
         })
-        .WithSummary("Cadastra um usuário na empresa do token JWT")
+        .WithSummary("Cadastra um usuário na empresa selecionada ou na empresa do token JWT")
         .Produces<UsuarioResponse>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status401Unauthorized)
@@ -235,7 +337,7 @@ public static class UsuarioEndpoints
                     is_active_usuario AS IsActiveUsuario;
                 """;
 
-            var updated = await conn.QueryFirstOrDefaultAsync<UsuarioResponse>(updateSql, new
+            var updatedRow = await conn.QueryFirstOrDefaultAsync<UsuarioUpdatedRow>(updateSql, new
             {
                 IdUsuario = id,
                 IdEmpresa = idEmpresa,
@@ -246,9 +348,31 @@ public static class UsuarioEndpoints
                 req.IsActiveUsuario
             });
 
-            return updated is null
-                ? Results.NotFound(new { error = "Usuário não encontrado nesta empresa." })
-                : Results.Ok(updated);
+            if (updatedRow is null)
+                return Results.NotFound(new { error = "Usuário não encontrado nesta empresa." });
+
+            const string apelidoSql = """
+                SELECT COALESCE(nm_apelido_empresa, '')
+                FROM tb_empresas
+                WHERE id_empresa = @IdEmpresa
+                LIMIT 1;
+                """;
+
+            var nmApelidoEmpresa = await conn.ExecuteScalarAsync<string>(
+                apelidoSql,
+                new { IdEmpresa = updatedRow.IdEmpresa }) ?? string.Empty;
+
+            var updated = new UsuarioResponse(
+                IdUsuario: updatedRow.IdUsuario,
+                IdEmpresa: updatedRow.IdEmpresa,
+                NmApelidoEmpresa: nmApelidoEmpresa,
+                NmUsuario: updatedRow.NmUsuario,
+                DsEmailUsuario: updatedRow.DsEmailUsuario,
+                DsRoleUsuario: updatedRow.DsRoleUsuario,
+                IsActiveUsuario: updatedRow.IsActiveUsuario
+            );
+
+            return Results.Ok(updated);
         })
         .WithSummary("Atualiza um usuário da empresa do token JWT")
         .Produces<UsuarioResponse>(StatusCodes.Status200OK)

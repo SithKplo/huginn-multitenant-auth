@@ -1,6 +1,6 @@
 :root {
   --bg: #000000;
-  --bgside:#d91e2a;
+  --bgside: #d91e2a;
   --surface: #ffffff;
   --surface-alt: #f8fafc;
   --surface-subtle: #f1f5f9;
@@ -26,7 +26,9 @@
   --shadow-lg: 0 20px 45px rgba(15, 20, 25, 0.1);
 }
 
-* {
+*,
+*::before,
+*::after {
   box-sizing: border-box;
 }
 
@@ -236,6 +238,17 @@ select:focus {
   background: #991b1b;
 }
 
+.btn-icon {
+  padding: 10px;
+  line-height: 0;
+}
+
+.panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .actions-cell {
   display: flex;
   align-items: center;
@@ -369,7 +382,7 @@ select:focus {
   font-size: 0.9rem;
   font-weight: 600;
   cursor: pointer;
-  transition: color 0.15s ease, border-color 0.15s ease;
+  transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
 }
 
 .nav-tab:hover {
@@ -480,11 +493,12 @@ select:focus {
   width: 240px;
   flex-shrink: 0;
   border-right: 3px solid var(--primary-soft);
-  high: 100%;
+  min-height: 100%;
   padding: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  background: #ffffff;
   transition: width 0.2s ease;
 }
 
@@ -499,11 +513,20 @@ select:focus {
   gap: 8px;
 }
 
+.sidebar-title {
+  font-size: 0.85rem;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
 .sidebar-bottom {
   margin-top: auto;
   padding-top: 10px;
   font-size: 0.75rem;
-  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: var(--text-muted);
+  border-top: 1px solid var(--border);
 }
 
 .sidebar-version-short {
@@ -545,6 +568,13 @@ select:focus {
   gap: 10px;
   width: 100%;
   text-align: left;
+  border-radius: var(--radius-sm);
+}
+
+.sidebar-nav .nav-tab.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
 }
 
 @media (max-width: 768px) {
@@ -555,8 +585,9 @@ select:focus {
   .sidebar,
   .sidebar.collapsed {
     width: 100%;
+    min-height: auto;
     border-right: none;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    border-bottom: 1px solid var(--border);
   }
 
   .sidebar.collapsed .sidebar-nav {
@@ -666,10 +697,6 @@ tbody tr:hover {
   color: #065f46;
 }
 
-.hidden {
-  display: none !important;
-}
-
 /* Modal */
 .modal-backdrop {
   position: fixed;
@@ -678,12 +705,15 @@ tbody tr:hover {
   display: grid;
   place-items: center;
   padding: 18px;
+  overflow-y: auto;
   z-index: 50;
 }
 
 .modal {
   width: 100%;
   max-width: 460px;
+  max-height: calc(100vh - 36px);
+  overflow-y: auto;
   background: #ffffff;
   border: 1px solid var(--border);
   border-radius: var(--radius);
@@ -751,4 +781,9 @@ code {
   .card {
     padding: 26px 22px;
   }
+}
+
+/* Utilitário de ocultação sempre no final para máxima precedência */
+.hidden {
+  display: none !important;
 }

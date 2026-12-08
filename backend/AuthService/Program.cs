@@ -98,6 +98,8 @@ builder.Services.AddSwaggerGen(options =>
     });
 });
 
+builder.Services.AddHttpClient();
+
 var app = builder.Build();
 
 var swaggerEnabled = app.Configuration.GetValue<bool?>("Swagger:Enabled") ?? true;
@@ -123,5 +125,7 @@ app.MapGet("/health", () => Results.Ok(new { status = "ok", service = "huginn-au
 app.MapAuthEndpoints(app.Environment.IsDevelopment(), jwtKey, jwtIssuer);
 app.MapEmpresaEndpoints();
 app.MapUsuarioEndpoints();
+app.MapConfiguracaoEndpoints();
+
 
 app.Run("http://0.0.0.0:5080");

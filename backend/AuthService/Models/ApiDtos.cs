@@ -14,11 +14,12 @@ public sealed record EmpresaUpsertRequest(
 );
 
 public sealed record UsuarioCreateRequest(
-    string? NmUsuario,
-    string? DsEmailUsuario,
-    string? DsPasswordUsuario,
-    string? DsRoleUsuario,
-    bool IsActiveUsuario = true
+    [property: JsonPropertyName("nmUsuario")] string? NmUsuario,
+    [property: JsonPropertyName("dsEmailUsuario")] string? DsEmailUsuario,
+    [property: JsonPropertyName("dsPasswordUsuario")] string? DsPasswordUsuario,
+    [property: JsonPropertyName("dsRoleUsuario")] string? DsRoleUsuario,
+    [property: JsonPropertyName("isActiveUsuario")] bool IsActiveUsuario = true,
+    [property: JsonPropertyName("nmApelidoEmpresa")] string? NmApelidoEmpresa = null
 );
 
 public sealed record UsuarioUpdateRequest(
@@ -57,4 +58,20 @@ public sealed record UsuarioResponse(
     [property: JsonPropertyName("ds_email_usuario")] string DsEmailUsuario,
     [property: JsonPropertyName("ds_role_usuario")] string DsRoleUsuario,
     [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario
+);
+
+public sealed record ConfiguracaoEvolutionResponse(
+    [property: JsonPropertyName("id_configuracao")] Guid IdConfiguracao,
+    [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("nm_instancia_evolution")] string NmInstanciaEvolution,
+    [property: JsonPropertyName("ds_instance_id")] string? DsInstanceId,
+    [property: JsonPropertyName("ds_integracao")] string DsIntegracao,
+    [property: JsonPropertyName("ds_status_conexao")] string? DsStatusConexao,
+    [property: JsonPropertyName("ds_token_instancia")] string? DsTokenInstancia,
+    [property: JsonPropertyName("ds_qrcode_base64")] string? DsQrcodeBase64,
+    [property: JsonPropertyName("ds_pairing_code")] string? DsPairingCode,
+    [property: JsonPropertyName("nr_tentativas_sync")] int NrTentativasSync,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo,
+    [property: JsonPropertyName("dt_criacao")] DateTime DtCriacao,
+    [property: JsonPropertyName("dt_atualizacao")] DateTime DtAtualizacao
 );

@@ -1,10 +1,10 @@
+using System.Data.Common;
 using System.Security.Claims;
 using AuthService.Data;
 using AuthService.Extensions;
 using AuthService.Models;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
-using Npgsql;
 
 namespace AuthService.Endpoints;
 
@@ -48,10 +48,12 @@ public static class EmpresaEndpoints
             if (validationError is not null)
                 return Results.BadRequest(new { error = validationError });
 
+            var cnpjDigits = ExtractDigits(req.NmCnpjEmpresa);
+            if (!IsValidCnpj(cnpjDigits))
+                return Results.BadRequest(new { error = "CNPJ inválido." });
+
             var nmEmpresa = req.NmEmpresa!.Trim();
             var nmApelido = req.NmApelidoEmpresa!.Trim().ToLowerInvariant();
-            //var nmCnpj = (req.NmCnpjEmpresa ?? string.Empty).Replace(/\D/g,"").Trim();
-            var nmCnpj = new string((req.NmCnpjEmpresa ?? string.Empty).Where(char.IsDigit).ToArray());
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
@@ -91,21 +93,12 @@ public static class EmpresaEndpoints
                     is_active_empresa AS IsActiveEmpresa;
                 """;
 
-            var cnpjDigits = string.IsNullOrWhiteSpace(req.NmCnpjEmpresa)
-                ? null
-                : new string(req.NmCnpjEmpresa.Where(char.IsDigit).ToArray());
-
-            if (!IsValidCnpj(cnpjDigits))
-            {
-                return Results.BadRequest(new { error = "CNPJ inválido." });
-            }
-
             var created = await conn.QuerySingleAsync<EmpresaResponse>(insertSql, new
             {
                 IdEmpresa = idEmpresa,
                 NmEmpresa = nmEmpresa,
                 NmApelidoEmpresa = nmApelido,
-                NmCnpjEmpresa = nmCnpj,
+                NmCnpjEmpresa = cnpjDigits,
                 req.IsActiveEmpresa
             });
 
@@ -128,9 +121,12 @@ public static class EmpresaEndpoints
             if (validationError is not null)
                 return Results.BadRequest(new { error = validationError });
 
+            var cnpjDigits = ExtractDigits(req.NmCnpjEmpresa);
+            if (!IsValidCnpj(cnpjDigits))
+                return Results.BadRequest(new { error = "CNPJ inválido." });
+
             var nmEmpresa = req.NmEmpresa!.Trim();
             var nmApelido = req.NmApelidoEmpresa!.Trim().ToLowerInvariant();
-            var nmCnpj = (req.NmCnpjEmpresa ?? string.Empty).Trim();
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
@@ -167,21 +163,12 @@ public static class EmpresaEndpoints
                     is_active_empresa AS IsActiveEmpresa;
                 """;
 
-            var cnpjDigits = string.IsNullOrWhiteSpace(req.NmCnpjEmpresa)
-                ? null
-                : new string(req.NmCnpjEmpresa.Where(char.IsDigit).ToArray());
-
-            if (!IsValidCnpj(cnpjDigits))
-            {
-                return Results.BadRequest(new { error = "CNPJ inválido." });
-            }
-
             var updated = await conn.QueryFirstOrDefaultAsync<EmpresaResponse>(updateSql, new
             {
                 IdEmpresa = id,
                 NmEmpresa = nmEmpresa,
                 NmApelidoEmpresa = nmApelido,
-                NmCnpjEmpresa = nmCnpj,
+                NmCnpjEmpresa = cnpjDigits,
                 req.IsActiveEmpresa
             });
 
@@ -226,7 +213,7 @@ public static class EmpresaEndpoints
                     ? Results.NotFound(new { error = "Empresa não encontrada." })
                     : Results.Ok(new { deleted = true, id_empresa = deletedId.Value });
             }
-            catch (PostgresException ex) when (ex.SqlState == PostgresErrorCodes.ForeignKeyViolation)
+            catch (DbException ex) when (ex.SqlState == "23503")
             {
                 return Results.Conflict(new
                 {
@@ -255,13 +242,19 @@ public static class EmpresaEndpoints
         return null;
     }
 
+    private static string? ExtractDigits(string? raw)
+    {
+        if (string.IsNullOrWhiteSpace(raw))
+            return null;
+
+        var digits = new string(raw.Where(char.IsDigit).ToArray());
+        return string.IsNullOrEmpty(digits) ? null : digits;
+    }
+
     private static bool IsValidCnpj(string? rawCnpj)
     {
-        if (string.IsNullOrWhiteSpace(rawCnpj))
-            return false;
-
-        var digits = new string(rawCnpj.Where(char.IsDigit).ToArray());
-        if (digits.Length != 14)
+        var digits = ExtractDigits(rawCnpj);
+        if (digits is null || digits.Length != 14)
             return false;
 
         if (digits.Distinct().Count() == 1)

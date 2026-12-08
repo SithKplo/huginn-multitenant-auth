@@ -15,6 +15,7 @@ const state = {
   configuracaoAtual: null,
   editingUsuarioId: null,
   editingEmpresaId: null,
+  deletingUsuario: null,
   deletingEmpresa: null
 };
 
@@ -30,11 +31,13 @@ const els = {
   globalBanner: document.getElementById("globalBanner"),
   // Overview
   ovEmpresaNome: document.getElementById("ovEmpresaNome"),
+  ovTituloEmpresa: document.getElementById("ovTituloEmpresa"),
   ovEmpresaApelido: document.getElementById("ovEmpresaApelido"),
   ovEmpresaCnpj: document.getElementById("ovEmpresaCnpj"),
   ovUsuarioNome: document.getElementById("ovUsuarioNome"),
   ovUsuarioEmail: document.getElementById("ovUsuarioEmail"),
   ovUsuarioRole: document.getElementById("ovUsuarioRole"),
+  ovStatusConexao: document.getElementById("ovStatusConexao"),
   // Usuarios
   usuariosSubtitle: document.getElementById("usuariosSubtitle"),
   usuarioSearch: document.getElementById("usuarioSearch"),
@@ -55,6 +58,12 @@ const els = {
   saveUsuarioBtn: document.getElementById("saveUsuarioBtn"),
   closeUsuarioModalBtn: document.getElementById("closeUsuarioModalBtn"),
   cancelUsuarioBtn: document.getElementById("cancelUsuarioBtn"),
+  deleteUsuarioModalBackdrop: document.getElementById("deleteUsuarioModalBackdrop"),
+  deleteUsuarioModalErr: document.getElementById("deleteUsuarioModalErr"),
+  deleteUsuarioMessage: document.getElementById("deleteUsuarioMessage"),
+  closeDeleteUsuarioModalBtn: document.getElementById("closeDeleteUsuarioModalBtn"),
+  cancelDeleteUsuarioBtn: document.getElementById("cancelDeleteUsuarioBtn"),
+  confirmDeleteUsuarioBtn: document.getElementById("confirmDeleteUsuarioBtn"),
   // Empresas
   empresaSearch: document.getElementById("empresaSearch"),
   empresaStatusFilter: document.getElementById("empresaStatusFilter"),
@@ -121,10 +130,52 @@ function setModalError(el, message) {
   el.classList.remove("hidden");
 }
 
+function createTrashIcon() {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  svg.setAttribute("width", "14");
+  svg.setAttribute("height", "14");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("fill", "none");
+  svg.setAttribute("stroke", "currentColor");
+  svg.setAttribute("stroke-width", "2");
+  svg.setAttribute("stroke-linecap", "round");
+  svg.setAttribute("stroke-linejoin", "round");
+  svg.setAttribute("aria-hidden", "true");
+
+  const polyline = document.createElementNS(ns, "polyline");
+  polyline.setAttribute("points", "3 6 5 6 21 6");
+  svg.appendChild(polyline);
+
+  const path1 = document.createElementNS(ns, "path");
+  path1.setAttribute("d", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6");
+  svg.appendChild(path1);
+
+  const line1 = document.createElementNS(ns, "line");
+  line1.setAttribute("x1", "10");
+  line1.setAttribute("y1", "11");
+  line1.setAttribute("x2", "10");
+  line1.setAttribute("y2", "17");
+  svg.appendChild(line1);
+
+  const line2 = document.createElementNS(ns, "line");
+  line2.setAttribute("x1", "14");
+  line2.setAttribute("y1", "11");
+  line2.setAttribute("x2", "14");
+  line2.setAttribute("y2", "17");
+  svg.appendChild(line2);
+
+  const path2 = document.createElementNS(ns, "path");
+  path2.setAttribute("d", "M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2");
+  svg.appendChild(path2);
+
+  return svg;
+}
+
 function renderSessionHeader() {
   const empresa = state.session?.empresa || {};
   const usuario = state.session?.usuario || {};
-  const role = (usuario.ds_role_usuario || "user").toLowerCase();
+  const role = String(usuario.ds_role_usuario || "user").toLowerCase();
 
   if (els.tenantPill) {
     els.tenantPill.textContent = empresa.nm_empresa
@@ -139,6 +190,7 @@ function renderSessionHeader() {
   }
 
   if (els.ovEmpresaNome) els.ovEmpresaNome.textContent = empresa.nm_empresa || "-";
+  if (els.ovTituloEmpresa) els.ovTituloEmpresa.textContent = empresa.nm_empresa || "-";
   if (els.ovEmpresaApelido) els.ovEmpresaApelido.textContent = empresa.nm_apelido_empresa || "-";
   if (els.ovEmpresaCnpj) els.ovEmpresaCnpj.textContent = formatCnpj(empresa.nm_cnpj_empresa) || "Não informado";
   if (els.ovUsuarioNome) els.ovUsuarioNome.textContent = usuario.nm_usuario || "-";
@@ -149,7 +201,6 @@ function renderSessionHeader() {
     els.usuariosSubtitle.textContent = `Usuários isolados no tenant ${empresa.nm_empresa} (${empresa.nm_apelido_empresa || ""}).`;
   }
 
-  // Controle de Acesso
   const admin = isAdminRole(role);
   const superadmin = isSuperAdminRole(role);
   els.tabBtnUsuarios?.classList.toggle("hidden", !admin);
@@ -249,15 +300,23 @@ function createEmptyRow(colSpan, text) {
   return tr;
 }
 
+function renderOverviewStatus(cfg = state.configuracaoAtual) {
+  if (!els.ovStatusConexao) return;
+
+  els.ovStatusConexao.textContent = cfg
+    ? normalizeConfigStatus(cfg)
+    : "Aguardando criação";
+}
+
 function renderUsuariosTable() {
-  const query = els.usuarioSearch.value.trim().toLowerCase();
-  const status = els.usuarioStatusFilter.value;
+  const query = (els.usuarioSearch?.value || "").trim().toLowerCase();
+  const status = els.usuarioStatusFilter?.value || "all";
 
   const filtered = state.usuarios.filter((u) => {
     const matchesQuery =
       !query ||
-      u.nm_usuario.toLowerCase().includes(query) ||
-      u.ds_email_usuario.toLowerCase().includes(query);
+      (u.nm_usuario || "").toLowerCase().includes(query) ||
+      (u.ds_email_usuario || "").toLowerCase().includes(query);
 
     const matchesStatus =
       status === "all" ||
@@ -267,22 +326,22 @@ function renderUsuariosTable() {
     return matchesQuery && matchesStatus;
   });
 
-  els.usuariosTbody.replaceChildren();
+  els.usuariosTbody?.replaceChildren();
 
   if (filtered.length === 0) {
-    els.usuariosTbody.appendChild(createEmptyRow(6, "Nenhum usuário encontrado."));
+    els.usuariosTbody?.appendChild(createEmptyRow(6, "Nenhum usuário encontrado."));
     return;
   }
 
   filtered.forEach((u) => {
     const tr = document.createElement("tr");
-    tr.appendChild(createTextCell(u.nm_usuario));
-    tr.appendChild(createTextCell(u.nm_apelido_empresa));
-    tr.appendChild(createTextCell(u.ds_email_usuario));
+    tr.appendChild(createTextCell(u.nm_usuario || "-"));
+    tr.appendChild(createTextCell(u.nm_apelido_empresa || "-"));
+    tr.appendChild(createTextCell(u.ds_email_usuario || "-"));
 
     const roleTd = document.createElement("td");
     const roleSpan = document.createElement("span");
-    const role = (u.ds_role_usuario || "user").toLowerCase();
+    const role = String(u.ds_role_usuario || "user").toLowerCase();
     roleSpan.className = `badge badge-role ${role}`;
     roleSpan.textContent = role;
     roleTd.appendChild(roleSpan);
@@ -291,27 +350,42 @@ function renderUsuariosTable() {
     tr.appendChild(createStatusBadge(u.is_active_usuario, "Ativo", "Inativo"));
 
     const actionTd = document.createElement("td");
+    actionTd.className = "actions-cell";
+
     const editBtn = document.createElement("button");
     editBtn.type = "button";
     editBtn.className = "btn btn-secondary btn-sm";
     editBtn.textContent = "Editar";
     editBtn.addEventListener("click", () => openUsuarioModal(u));
     actionTd.appendChild(editBtn);
-    tr.appendChild(actionTd);
 
-    els.usuariosTbody.appendChild(tr);
+    const isCurrentUser = Boolean(u.id_usuario && u.id_usuario === state.session?.usuario?.id_usuario);
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-sm";
+    deleteBtn.title = isCurrentUser
+      ? "Não é possível excluir o usuário da sessão atual."
+      : "Excluir usuário";
+    deleteBtn.setAttribute("aria-label", `Excluir usuário ${u.nm_usuario || ""}`);
+    deleteBtn.disabled = isCurrentUser;
+    deleteBtn.appendChild(createTrashIcon());
+    deleteBtn.addEventListener("click", () => openDeleteUsuarioModal(u));
+    actionTd.appendChild(deleteBtn);
+
+    tr.appendChild(actionTd);
+    els.usuariosTbody?.appendChild(tr);
   });
 }
 
 function renderEmpresasTable() {
-  const query = els.empresaSearch.value.trim().toLowerCase();
-  const status = els.empresaStatusFilter.value;
+  const query = (els.empresaSearch?.value || "").trim().toLowerCase();
+  const status = els.empresaStatusFilter?.value || "all";
 
   const filtered = state.empresas.filter((e) => {
     const matchesQuery =
       !query ||
-      e.nm_empresa.toLowerCase().includes(query) ||
-      e.nm_apelido_empresa.toLowerCase().includes(query) ||
+      (e.nm_empresa || "").toLowerCase().includes(query) ||
+      (e.nm_apelido_empresa || "").toLowerCase().includes(query) ||
       (e.nm_cnpj_empresa || "").toLowerCase().includes(query);
 
     const matchesStatus =
@@ -322,20 +396,20 @@ function renderEmpresasTable() {
     return matchesQuery && matchesStatus;
   });
 
-  els.empresasTbody.replaceChildren();
+  els.empresasTbody?.replaceChildren();
 
   if (filtered.length === 0) {
-    els.empresasTbody.appendChild(createEmptyRow(5, "Nenhuma empresa encontrada."));
+    els.empresasTbody?.appendChild(createEmptyRow(5, "Nenhuma empresa encontrada."));
     return;
   }
 
   filtered.forEach((e) => {
     const tr = document.createElement("tr");
-    tr.appendChild(createTextCell(e.nm_empresa));
+    tr.appendChild(createTextCell(e.nm_empresa || "-"));
 
     const apelidoTd = document.createElement("td");
     const code = document.createElement("code");
-    code.textContent = e.nm_apelido_empresa;
+    code.textContent = e.nm_apelido_empresa || "-";
     apelidoTd.appendChild(code);
     tr.appendChild(apelidoTd);
 
@@ -352,20 +426,21 @@ function renderEmpresasTable() {
     editBtn.addEventListener("click", () => openEmpresaModal(e));
     actionTd.appendChild(editBtn);
 
-    const isCurrentTenant = e.id_empresa === state.session?.empresa?.id_empresa;
+    const isCurrentTenant = Boolean(e.id_empresa && e.id_empresa === state.session?.empresa?.id_empresa);
     const deleteBtn = document.createElement("button");
     deleteBtn.type = "button";
     deleteBtn.className = "btn btn-danger btn-sm";
-    deleteBtn.textContent = "Excluir";
+    deleteBtn.setAttribute("aria-label", `Excluir empresa ${e.nm_empresa || ""}`);
     deleteBtn.disabled = isCurrentTenant;
-    if (isCurrentTenant) {
-      deleteBtn.title = "Não é possível excluir a empresa da sessão atual.";
-    }
+    deleteBtn.title = isCurrentTenant
+      ? "Não é possível excluir a empresa da sessão atual."
+      : "Excluir empresa";
+    deleteBtn.appendChild(createTrashIcon());
     deleteBtn.addEventListener("click", () => openDeleteEmpresaModal(e));
     actionTd.appendChild(deleteBtn);
 
     tr.appendChild(actionTd);
-    els.empresasTbody.appendChild(tr);
+    els.empresasTbody?.appendChild(tr);
   });
 }
 
@@ -384,11 +459,11 @@ async function loadUsuarios() {
 
 async function loadEmpresas() {
   try {
-    els.empresasTbody.replaceChildren(createEmptyRow(5, "Carregando empresas..."));
+    els.empresasTbody?.replaceChildren(createEmptyRow(5, "Carregando empresas..."));
     state.empresas = await apiFetch("/api/empresas");
     renderEmpresasTable();
   } catch (err) {
-    els.empresasTbody.replaceChildren(createEmptyRow(5, err.message));
+    els.empresasTbody?.replaceChildren(createEmptyRow(5, err.message));
     showBanner("err", err.message);
   }
 }
@@ -399,22 +474,22 @@ function syncUsuarioRoleOptions(selectedRole) {
     roles.push("superadmin");
   }
 
-  els.uRole.replaceChildren();
+  els.uRole?.replaceChildren();
   roles.forEach((r) => {
     const opt = document.createElement("option");
     opt.value = r;
     opt.textContent = r;
-    els.uRole.appendChild(opt);
+    els.uRole?.appendChild(opt);
   });
 
   if (selectedRole && !roles.includes(selectedRole)) {
     const extra = document.createElement("option");
     extra.value = selectedRole;
     extra.textContent = selectedRole;
-    els.uRole.appendChild(extra);
+    els.uRole?.appendChild(extra);
   }
 
-  els.uRole.value = selectedRole || "user";
+  if (els.uRole) els.uRole.value = selectedRole || "user";
 }
 
 async function populateUsuarioEmpresaSelect(selectedApelido = "") {
@@ -468,62 +543,82 @@ async function openUsuarioModal(usuario = null) {
   state.editingUsuarioId = usuario ? usuario.id_usuario : null;
   setModalError(els.usuarioModalErr, null);
 
-  els.usuarioModalTitle.textContent = usuario ? "Editar Usuário" : "Novo Usuário";
-  els.uNome.value = usuario ? usuario.nm_usuario : "";
-  els.uEmail.value = usuario ? usuario.ds_email_usuario : "";
-  els.uSenha.value = "";
-  els.uSenha.required = !usuario;
-  els.uSenhaHint.textContent = usuario
-    ? "Deixe em branco para manter a senha atual."
-    : "Obrigatória no cadastro (hash BCrypt gerado no servidor).";
-  syncUsuarioRoleOptions(usuario ? (usuario.ds_role_usuario || "user").toLowerCase() : "user");
-  els.uAtivo.checked = usuario ? Boolean(usuario.is_active_usuario) : true;
+  if (els.usuarioModalTitle) els.usuarioModalTitle.textContent = usuario ? "Editar Usuário" : "Novo Usuário";
+  if (els.uNome) els.uNome.value = usuario ? usuario.nm_usuario : "";
+  if (els.uEmail) els.uEmail.value = usuario ? usuario.ds_email_usuario : "";
+  if (els.uSenha) {
+    els.uSenha.value = "";
+    els.uSenha.required = !usuario;
+  }
+  if (els.uSenhaHint) {
+    els.uSenhaHint.textContent = usuario
+      ? "Deixe em branco para manter a senha atual."
+      : "Obrigatória no cadastro (hash BCrypt gerado no servidor).";
+  }
+  syncUsuarioRoleOptions(usuario ? String(usuario.ds_role_usuario || "user").toLowerCase() : "user");
+  if (els.uAtivo) els.uAtivo.checked = usuario ? Boolean(usuario.is_active_usuario) : true;
 
   const apelidoInicial = usuario?.nm_apelido_empresa || state.session?.empresa?.nm_apelido_empresa || "";
   await populateUsuarioEmpresaSelect(apelidoInicial);
 
-  els.usuarioModalBackdrop.classList.remove("hidden");
-  els.uNome.focus();
+  els.usuarioModalBackdrop?.classList.remove("hidden");
+  els.uNome?.focus();
 }
 
 function closeUsuarioModal() {
-  els.usuarioModalBackdrop.classList.add("hidden");
+  els.usuarioModalBackdrop?.classList.add("hidden");
   state.editingUsuarioId = null;
+}
+
+function openDeleteUsuarioModal(usuario) {
+  state.deletingUsuario = usuario;
+  setModalError(els.deleteUsuarioModalErr, null);
+  if (els.deleteUsuarioMessage) {
+    els.deleteUsuarioMessage.textContent = `Confirma a exclusão do usuário "${usuario.nm_usuario}" (${usuario.ds_email_usuario})?`;
+  }
+  els.deleteUsuarioModalBackdrop?.classList.remove("hidden");
+}
+
+function closeDeleteUsuarioModal() {
+  els.deleteUsuarioModalBackdrop?.classList.add("hidden");
+  state.deletingUsuario = null;
 }
 
 function openEmpresaModal(empresa = null) {
   state.editingEmpresaId = empresa ? empresa.id_empresa : null;
   setModalError(els.empresaModalErr, null);
 
-  els.empresaModalTitle.textContent = empresa ? "Editar Empresa" : "Nova Empresa";
-  els.eNome.value = empresa ? empresa.nm_empresa : "";
-  els.eApelido.value = empresa ? empresa.nm_apelido_empresa : "";
-  els.eCnpj.value = empresa ? formatCnpj(empresa.nm_cnpj_empresa) : "";
-  els.eAtiva.checked = empresa ? Boolean(empresa.is_active_empresa) : true;
+  if (els.empresaModalTitle) els.empresaModalTitle.textContent = empresa ? "Editar Empresa" : "Nova Empresa";
+  if (els.eNome) els.eNome.value = empresa ? empresa.nm_empresa : "";
+  if (els.eApelido) els.eApelido.value = empresa ? empresa.nm_apelido_empresa : "";
+  if (els.eCnpj) els.eCnpj.value = empresa ? formatCnpj(empresa.nm_cnpj_empresa) : "";
+  if (els.eAtiva) els.eAtiva.checked = empresa ? Boolean(empresa.is_active_empresa) : true;
 
-  els.empresaModalBackdrop.classList.remove("hidden");
-  els.eNome.focus();
+  els.empresaModalBackdrop?.classList.remove("hidden");
+  els.eNome?.focus();
 }
 
 function closeEmpresaModal() {
-  els.empresaModalBackdrop.classList.add("hidden");
+  els.empresaModalBackdrop?.classList.add("hidden");
   state.editingEmpresaId = null;
 }
 
 function openDeleteEmpresaModal(empresa) {
   state.deletingEmpresa = empresa;
   setModalError(els.deleteEmpresaModalErr, null);
-  els.deleteEmpresaMessage.textContent = `Confirma a exclusão permanente da empresa "${empresa.nm_empresa}" (${empresa.nm_apelido_empresa})?`;
-  els.deleteEmpresaModalBackdrop.classList.remove("hidden");
+  if (els.deleteEmpresaMessage) {
+    els.deleteEmpresaMessage.textContent = `Confirma a exclusão permanente da empresa "${empresa.nm_empresa}" (${empresa.nm_apelido_empresa})?`;
+  }
+  els.deleteEmpresaModalBackdrop?.classList.remove("hidden");
 }
 
 function closeDeleteEmpresaModal() {
-  els.deleteEmpresaModalBackdrop.classList.add("hidden");
+  els.deleteEmpresaModalBackdrop?.classList.add("hidden");
   state.deletingEmpresa = null;
 }
 
 function formatCnpj(value) {
-  const digits = (value || "").replace(/\D/g, "").slice(0, 14);
+  const digits = String(value || "").replace(/\D/g, "").slice(0, 14);
 
   if (digits.length <= 2) return digits;
   if (digits.length <= 5) return `${digits.slice(0, 2)}.${digits.slice(2)}`;
@@ -537,7 +632,7 @@ function formatCnpj(value) {
 }
 
 function isValidCnpj(value) {
-  const digits = (value || "").replace(/\D/g, "");
+  const digits = String(value || "").replace(/\D/g, "");
 
   if (digits.length !== 14) return false;
   if (/^(\d)\1{13}$/.test(digits)) return false;
@@ -568,7 +663,7 @@ if (eCnpjInput) {
 }
 
 function canManageConfiguracao() {
-  const role = (state.session?.usuario?.ds_role_usuario || "").toLowerCase();
+  const role = String(state.session?.usuario?.ds_role_usuario || "").toLowerCase();
   return role === "superadmin" || role === "admin";
 }
 
@@ -583,6 +678,8 @@ function normalizeConfigStatus(cfg) {
 
 function renderConfiguracaoSummary(cfg = null) {
   const activeCfg = cfg ?? state.configuracaoAtual;
+  renderOverviewStatus(activeCfg);
+
   const empresa = state.session?.empresa;
   if (els.cfgEmpresaNome) {
     els.cfgEmpresaNome.textContent = empresa
@@ -656,6 +753,7 @@ async function carregarViewConfiguracao() {
         : null;
 
     state.configuracaoAtual = cfg;
+    renderOverviewStatus(state.configuracaoAtual);
 
     const statusConexao = normalizeConfigStatus(cfg);
     const isAguardandoCriacao =
@@ -709,6 +807,7 @@ async function carregarViewConfiguracao() {
   } catch (error) {
     console.error("Falha ao consultar status da configuração:", error);
     state.configuracaoAtual = null;
+    renderOverviewStatus(state.configuracaoAtual);
 
     if (elStatus) {
       elStatus.textContent = "Aguardando criação";
@@ -775,19 +874,19 @@ function closeConfiguracaoModal() {
   setModalError(els.configuracaoModalErr, null);
 }
 
-els.usuarioForm.addEventListener("submit", async (e) => {
+els.usuarioForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   setModalError(els.usuarioModalErr, null);
-  els.saveUsuarioBtn.disabled = true;
+  if (els.saveUsuarioBtn) els.saveUsuarioBtn.disabled = true;
 
   const isEditing = Boolean(state.editingUsuarioId);
   const payload = {
-    nmUsuario: els.uNome.value.trim(),
+    nmUsuario: (els.uNome?.value || "").trim(),
     nmApelidoEmpresa: els.uEmpresa?.value || state.session?.empresa?.nm_apelido_empresa,
-    dsEmailUsuario: els.uEmail.value.trim(),
-    dsPasswordUsuario: els.uSenha.value || null,
-    dsRoleUsuario: els.uRole.value,
-    isActiveUsuario: els.uAtivo.checked
+    dsEmailUsuario: (els.uEmail?.value || "").trim(),
+    dsPasswordUsuario: els.uSenha?.value || null,
+    dsRoleUsuario: els.uRole?.value || "user",
+    isActiveUsuario: Boolean(els.uAtivo?.checked)
   };
 
   try {
@@ -810,30 +909,30 @@ els.usuarioForm.addEventListener("submit", async (e) => {
   } catch (err) {
     setModalError(els.usuarioModalErr, err.message);
   } finally {
-    els.saveUsuarioBtn.disabled = false;
+    if (els.saveUsuarioBtn) els.saveUsuarioBtn.disabled = false;
   }
 });
 
-els.empresaForm.addEventListener("submit", async (e) => {
+els.empresaForm?.addEventListener("submit", async (e) => {
   e.preventDefault();
   setModalError(els.empresaModalErr, null);
-  els.saveEmpresaBtn.disabled = true;
+  if (els.saveEmpresaBtn) els.saveEmpresaBtn.disabled = true;
 
   const isEditing = Boolean(state.editingEmpresaId);
-  const cnpjDigits = els.eCnpj.value.replace(/\D/g, "");
+  const cnpjDigits = (els.eCnpj?.value || "").replace(/\D/g, "");
 
   if (!cnpjDigits || !isValidCnpj(cnpjDigits)) {
     setModalError(els.empresaModalErr, "Informe um CNPJ válido com 14 dígitos.");
-    els.saveEmpresaBtn.disabled = false;
-    els.eCnpj.focus();
+    if (els.saveEmpresaBtn) els.saveEmpresaBtn.disabled = false;
+    els.eCnpj?.focus();
     return;
   }
 
   const payload = {
-    nmEmpresa: els.eNome.value.trim(),
-    nmApelidoEmpresa: els.eApelido.value.trim().toLowerCase(),
+    nmEmpresa: (els.eNome?.value || "").trim(),
+    nmApelidoEmpresa: (els.eApelido?.value || "").trim().toLowerCase(),
     nmCnpjEmpresa: cnpjDigits,
-    isActiveEmpresa: els.eAtiva.checked
+    isActiveEmpresa: Boolean(els.eAtiva?.checked)
   };
 
   try {
@@ -856,7 +955,7 @@ els.empresaForm.addEventListener("submit", async (e) => {
   } catch (err) {
     setModalError(els.empresaModalErr, err.message);
   } finally {
-    els.saveEmpresaBtn.disabled = false;
+    if (els.saveEmpresaBtn) els.saveEmpresaBtn.disabled = false;
   }
 });
 
@@ -870,25 +969,48 @@ els.logoutBtn?.addEventListener("click", () => {
   window.location.replace("/index.html");
 });
 
-els.usuarioSearch.addEventListener("input", renderUsuariosTable);
-els.usuarioStatusFilter.addEventListener("change", renderUsuariosTable);
-els.newUsuarioBtn.addEventListener("click", () => openUsuarioModal());
-els.closeUsuarioModalBtn.addEventListener("click", closeUsuarioModal);
-els.cancelUsuarioBtn.addEventListener("click", closeUsuarioModal);
+els.usuarioSearch?.addEventListener("input", renderUsuariosTable);
+els.usuarioStatusFilter?.addEventListener("change", renderUsuariosTable);
+els.newUsuarioBtn?.addEventListener("click", () => openUsuarioModal());
+els.closeUsuarioModalBtn?.addEventListener("click", closeUsuarioModal);
+els.cancelUsuarioBtn?.addEventListener("click", closeUsuarioModal);
 
-els.empresaSearch.addEventListener("input", renderEmpresasTable);
-els.empresaStatusFilter.addEventListener("change", renderEmpresasTable);
-els.newEmpresaBtn.addEventListener("click", () => openEmpresaModal());
-els.closeEmpresaModalBtn.addEventListener("click", closeEmpresaModal);
-els.cancelEmpresaBtn.addEventListener("click", closeEmpresaModal);
+els.closeDeleteUsuarioModalBtn?.addEventListener("click", closeDeleteUsuarioModal);
+els.cancelDeleteUsuarioBtn?.addEventListener("click", closeDeleteUsuarioModal);
 
-els.closeDeleteEmpresaModalBtn.addEventListener("click", closeDeleteEmpresaModal);
-els.cancelDeleteEmpresaBtn.addEventListener("click", closeDeleteEmpresaModal);
+els.confirmDeleteUsuarioBtn?.addEventListener("click", async () => {
+  if (!state.deletingUsuario) return;
+  setModalError(els.deleteUsuarioModalErr, null);
+  if (els.confirmDeleteUsuarioBtn) els.confirmDeleteUsuarioBtn.disabled = true;
 
-els.confirmDeleteEmpresaBtn.addEventListener("click", async () => {
+  try {
+    await apiFetch(`/api/usuarios/${state.deletingUsuario.id_usuario}`, {
+      method: "DELETE"
+    });
+    const deletedName = state.deletingUsuario.nm_usuario;
+    closeDeleteUsuarioModal();
+    showBanner("ok", `Usuário "${deletedName}" excluído com sucesso.`);
+    await loadUsuarios();
+  } catch (err) {
+    setModalError(els.deleteUsuarioModalErr, err.message);
+  } finally {
+    if (els.confirmDeleteUsuarioBtn) els.confirmDeleteUsuarioBtn.disabled = false;
+  }
+});
+
+els.empresaSearch?.addEventListener("input", renderEmpresasTable);
+els.empresaStatusFilter?.addEventListener("change", renderEmpresasTable);
+els.newEmpresaBtn?.addEventListener("click", () => openEmpresaModal());
+els.closeEmpresaModalBtn?.addEventListener("click", closeEmpresaModal);
+els.cancelEmpresaBtn?.addEventListener("click", closeEmpresaModal);
+
+els.closeDeleteEmpresaModalBtn?.addEventListener("click", closeDeleteEmpresaModal);
+els.cancelDeleteEmpresaBtn?.addEventListener("click", closeDeleteEmpresaModal);
+
+els.confirmDeleteEmpresaBtn?.addEventListener("click", async () => {
   if (!state.deletingEmpresa) return;
   setModalError(els.deleteEmpresaModalErr, null);
-  els.confirmDeleteEmpresaBtn.disabled = true;
+  if (els.confirmDeleteEmpresaBtn) els.confirmDeleteEmpresaBtn.disabled = true;
 
   try {
     await apiFetch(`/api/empresas/${state.deletingEmpresa.id_empresa}`, {
@@ -901,7 +1023,7 @@ els.confirmDeleteEmpresaBtn.addEventListener("click", async () => {
   } catch (err) {
     setModalError(els.deleteEmpresaModalErr, err.message);
   } finally {
-    els.confirmDeleteEmpresaBtn.disabled = false;
+    if (els.confirmDeleteEmpresaBtn) els.confirmDeleteEmpresaBtn.disabled = false;
   }
 });
 
@@ -972,15 +1094,23 @@ async function init() {
   }
 
   state.session = session;
-  renderSessionHeader();
-  renderConfiguracaoSummary();
+
+  try {
+    renderSessionHeader();
+    renderConfiguracaoSummary();
+  } catch (err) {
+    console.error("Erro ao renderizar sessão inicial:", err);
+  }
 
   try {
     const me = await apiFetch("/api/auth/me");
-    state.session = { ...state.session, empresa: me.empresa, usuario: me.usuario };
-    updateSessionContext(me.empresa, me.usuario);
-    renderSessionHeader();
-    renderConfiguracaoSummary();
+    if (me?.empresa && me?.usuario) {
+      state.session = { ...state.session, empresa: me.empresa, usuario: me.usuario };
+      updateSessionContext(me.empresa, me.usuario);
+      renderSessionHeader();
+      renderConfiguracaoSummary();
+    }
+    await carregarViewConfiguracao();
   } catch (err) {
     showBanner("err", err.message);
   }

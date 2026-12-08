@@ -188,6 +188,7 @@ public static class EmpresaEndpoints
             Guid id,
             ClaimsPrincipal user,
             DbConnectionFactory db,
+            [FromServices] IHttpClientFactory httpClientFactory,
             CancellationToken ct) =>
         {
             if (user.TryGetEmpresaId(out var currentEmpresaId) && currentEmpresaId == id)
@@ -200,6 +201,12 @@ public static class EmpresaEndpoints
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
+            var configResultado = await ConfiguracaoEndpoints.ExcluirInstanciaEConfiguracaoAsync(
+                conn,
+                httpClientFactory,
+                id,
+                ct);
+
             try
             {
                 const string deleteSql = """
@@ -211,7 +218,14 @@ public static class EmpresaEndpoints
                 var deletedId = await conn.ExecuteScalarAsync<Guid?>(deleteSql, new { IdEmpresa = id });
                 return deletedId is null
                     ? Results.NotFound(new { error = "Empresa não encontrada." })
-                    : Results.Ok(new { deleted = true, id_empresa = deletedId.Value });
+                    : Results.Ok(new
+                    {
+                        deleted = true,
+                        id_empresa = deletedId.Value,
+                        instancia_evolution = configResultado.NmInstanciaEvolution,
+                        configuracao_removida = configResultado.ConfiguracaoRemovida,
+                        aviso_evolution = configResultado.AvisoEvolution
+                    });
             }
             catch (DbException ex) when (ex.SqlState == "23503")
             {
@@ -221,7 +235,7 @@ public static class EmpresaEndpoints
                 });
             }
         })
-        .WithSummary("Exclui uma empresa da base de dados")
+        .WithSummary("Exclui a instância no Evolution, remove tb_configuracoes e exclui a empresa da base de dados")
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status403Forbidden)

@@ -69,12 +69,12 @@
     <main class="main-content">
       <div class="banner hidden" id="globalBanner"></div>
 
-      <!-- Visão Geral -->
+<!-- Visão Geral -->
       <section class="panel hidden" id="view-overview">
         <div class="panel-header">
           <div>
-            <h2>Sessão Multiempresa</h2>
-            <p>Informações da empresa e do usuário autenticados via JWT.</p>
+            <h2>Dashboard <span id="ovTituloEmpresa">-</span></h2>
+            <p>Status do seu Huginn Mind.</p>
           </div>
         </div>
 
@@ -102,6 +102,10 @@
           <div class="info-card">
             <div class="k">Perfil de Acesso</div>
             <div class="v" id="ovUsuarioRole">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Status da Conexão</div>
+            <div class="v" id="ovStatusConexao">Aguardando criação</div>
           </div>
         </div>
       </section>
@@ -254,6 +258,24 @@
     </form>
   </div>
 
+  <!-- Modal Excluir Usuário -->
+  <div class="modal-backdrop hidden" id="deleteUsuarioModalBackdrop">
+    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteUsuarioModalTitle">
+      <div class="modal-header">
+        <h3 id="deleteUsuarioModalTitle">Excluir Usuário</h3>
+        <button type="button" class="icon-btn" id="closeDeleteUsuarioModalBtn" aria-label="Fechar">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="banner banner-err hidden" id="deleteUsuarioModalErr"></div>
+        <p id="deleteUsuarioMessage"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" id="cancelDeleteUsuarioBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteUsuarioBtn">Excluir</button>
+      </div>
+    </div>
+  </div>
+  
   <!-- Modal Empresa -->
   <div class="modal-backdrop hidden" id="empresaModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="empresaModalTitle">
     <form class="modal" id="empresaForm">

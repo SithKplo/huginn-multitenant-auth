@@ -27,6 +27,11 @@ public static class UsuarioEndpoints
         string DsRoleUsuario,
         bool IsActiveUsuario
     );
+    private sealed record UsuarioDeleteTargetRow(
+        Guid IdUsuario,
+        Guid IdEmpresa,
+        string? DsRoleUsuario
+    );
 
     private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
     {
@@ -377,6 +382,88 @@ public static class UsuarioEndpoints
         .WithSummary("Atualiza um usuário da empresa do token JWT")
         .Produces<UsuarioResponse>(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden)
+        .Produces(StatusCodes.Status404NotFound)
+        .Produces(StatusCodes.Status409Conflict);
+
+        group.MapDelete("/{id:guid}", async (
+            Guid id,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var idEmpresa))
+                return Results.Unauthorized();
+
+            var isSuperAdmin = user.IsSuperAdmin();
+
+            if (user.TryGetUsuarioId(out var currentUsuarioId) && currentUsuarioId == id)
+            {
+                return Results.Conflict(new
+                {
+                    error = "Não é possível excluir o usuário da sessão atual."
+                });
+            }
+
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            const string selectTargetSql = """
+                SELECT
+                    id_usuario AS IdUsuario,
+                    id_empresa AS IdEmpresa,
+                    ds_role_usuario AS DsRoleUsuario
+                FROM tb_usuarios
+                WHERE id_usuario = @IdUsuario
+                  AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
+                LIMIT 1;
+                """;
+
+            var target = await conn.QueryFirstOrDefaultAsync<UsuarioDeleteTargetRow>(
+                selectTargetSql,
+                new
+                {
+                    IdUsuario = id,
+                    IsSuperAdmin = isSuperAdmin,
+                    IdEmpresa = idEmpresa
+                });
+
+            if (target is null)
+                return Results.NotFound(new { error = "Usuário não encontrado." });
+
+            if (string.Equals(target.DsRoleUsuario?.Trim(), "superadmin", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
+                return Results.Forbid();
+
+            try
+            {
+                const string deleteSql = """
+                    DELETE FROM tb_usuarios
+                    WHERE id_usuario = @IdUsuario
+                      AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
+                    RETURNING id_usuario;
+                    """;
+
+                var deletedId = await conn.ExecuteScalarAsync<Guid?>(deleteSql, new
+                {
+                    IdUsuario = id,
+                    IsSuperAdmin = isSuperAdmin,
+                    IdEmpresa = idEmpresa
+                });
+
+                return deletedId is null
+                    ? Results.NotFound(new { error = "Usuário não encontrado." })
+                    : Results.Ok(new { deleted = true, id_usuario = deletedId.Value });
+            }
+            catch (System.Data.Common.DbException ex) when (ex.SqlState == "23503")
+            {
+                return Results.Conflict(new
+                {
+                    error = "Não é possível excluir o usuário porque existem registros vinculados a ele."
+                });
+            }
+        })
+        .WithSummary("Exclui um usuário da empresa do token JWT (ou de qualquer empresa para SuperAdmin)")
+        .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound)

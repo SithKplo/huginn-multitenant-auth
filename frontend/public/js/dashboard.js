@@ -724,9 +724,50 @@ async function carregarViewConfiguracao() {
   }
 }
 
-els.delConfiguracaoBtn?.addEventListener("click", () => {
-  // Backend de exclusão será implementado posteriormente
-  console.log("Excluir Configuração clicado — endpoint ainda não implementado.");
+els.delConfiguracaoBtn?.addEventListener("click", async () => {
+  hideBanner();
+
+  if (!canManageConfiguracao()) {
+    showBanner("err", "Apenas usuários SuperAdmin ou Admin podem excluir configurações de instância.");
+    return;
+  }
+
+  const instanciaNome =
+    state.configuracaoAtual?.nm_instancia_evolution ??
+    state.configuracaoAtual?.NmInstanciaEvolution ??
+    state.session?.empresa?.nm_apelido_empresa ??
+    "";
+
+  const confirmou = window.confirm(
+    instanciaNome
+      ? `Confirma a exclusão da instância "${instanciaNome}" na Evolution API e a remoção da configuração desta empresa?`
+      : "Confirma a exclusão da instância na Evolution API e a remoção da configuração desta empresa?"
+  );
+
+  if (!confirmou) return;
+
+  if (els.delConfiguracaoBtn) els.delConfiguracaoBtn.disabled = true;
+
+  try {
+    const result = await apiFetch("/api/configuracao/evolution/instancia", {
+      method: "DELETE"
+    });
+
+    state.configuracaoAtual = null;
+    renderConfiguracaoSummary(null);
+    await carregarViewConfiguracao();
+
+    showBanner(
+      "ok",
+      result?.nm_instancia_evolution
+        ? `Instância "${result.nm_instancia_evolution}" e configuração removidas com sucesso.`
+        : "Configuração removida com sucesso."
+    );
+  } catch (err) {
+    showBanner("err", err.message || "Falha ao excluir a configuração da instância.");
+  } finally {
+    if (els.delConfiguracaoBtn) els.delConfiguracaoBtn.disabled = false;
+  }
 });
 
 function closeConfiguracaoModal() {

@@ -14,6 +14,7 @@ public static class ConfiguracaoEndpoints
 {
     private const string EvolutionCreateUrl = "http://evolution.huginn.tec.br/instance/create";
     private const string EvolutionConnectState = "http://evolution.huginn.tec.br/instance/connectionState";
+    private const string EvolutionDeleteUrl = "http://evolution.huginn.tec.br/instance/delete";
     private const string DefaultIntegration = "WHATSAPP-BAILEYS";
 
     private static async Task<string?> ConsultarEstadoInstanciaEvolutionAsync(
@@ -240,7 +241,7 @@ public static class ConfiguracaoEndpoints
                 ? responseBody
                 : JsonSerializer.Serialize(new { raw = responseBody });
 
-const string upsertSql = """
+            const string upsertSql = """
                 INSERT INTO tb_configuracoes (
                     id_empresa,
                     nm_instancia_evolution,
@@ -320,6 +321,90 @@ const string upsertSql = """
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status403Forbidden)
         .Produces(StatusCodes.Status404NotFound);
+
+        group.MapDelete("/evolution/instancia", async (
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            [FromServices] IHttpClientFactory httpClientFactory,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var idEmpresa) || idEmpresa == Guid.Empty)
+                return Results.Unauthorized();
+
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            const string apiKeySql = """
+                SELECT ds_evolution_apikey
+                FROM tb_configuracoes_globais
+                WHERE ds_evolution_apikey IS NOT NULL
+                  AND BTRIM(ds_evolution_apikey) <> ''
+                LIMIT 1;
+                """;
+
+            var cleanApiKey = (await conn.ExecuteScalarAsync<string?>(
+                new CommandDefinition(apiKeySql, cancellationToken: ct)))?.Trim();
+
+            const string selectInstanciaSql = """
+                SELECT nm_instancia_evolution
+                FROM tb_configuracoes
+                WHERE id_empresa = @IdEmpresa
+                LIMIT 1;
+                """;
+
+            var instanceName = (await conn.ExecuteScalarAsync<string?>(
+                new CommandDefinition(selectInstanciaSql, new { IdEmpresa = idEmpresa }, cancellationToken: ct)))?.Trim();
+
+            if (!string.IsNullOrWhiteSpace(instanceName))
+            {
+                if (string.IsNullOrWhiteSpace(cleanApiKey))
+                {
+                    return Results.Problem(
+                        title: "Configuração global ausente",
+                        detail: "Chave ds_evolution_apikey não encontrada em tb_configuracoes_globais.",
+                        statusCode: StatusCodes.Status500InternalServerError);
+                }
+
+                var deleteUrl = $"{EvolutionDeleteUrl.TrimEnd('/')}/{Uri.EscapeDataString(instanceName)}";
+                var client = httpClientFactory.CreateClient();
+
+                using var httpRequest = new HttpRequestMessage(HttpMethod.Delete, deleteUrl);
+                httpRequest.Headers.TryAddWithoutValidation("apikey", cleanApiKey);
+                httpRequest.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+
+                using var httpResponse = await client.SendAsync(httpRequest, ct);
+                var responseBody = await httpResponse.Content.ReadAsStringAsync(ct);
+
+                if (!httpResponse.IsSuccessStatusCode && httpResponse.StatusCode != System.Net.HttpStatusCode.NotFound)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = $"Falha ao excluir instância na Evolution API ({(int)httpResponse.StatusCode}).",
+                        details = responseBody
+                    });
+                }
+            }
+
+            const string deleteConfigSql = """
+                DELETE FROM tb_configuracoes
+                WHERE id_empresa = @IdEmpresa;
+                """;
+
+            var deletedRows = await conn.ExecuteAsync(
+                new CommandDefinition(deleteConfigSql, new { IdEmpresa = idEmpresa }, cancellationToken: ct));
+
+            return Results.Ok(new
+            {
+                id_empresa = idEmpresa,
+                nm_instancia_evolution = instanceName,
+                removido = deletedRows > 0,
+                ds_status_conexao = "Aguardando criação"
+            });
+        })
+        .WithSummary("Exclui a instância na Evolution API e remove o registro da empresa em tb_configuracoes")
+        .Produces(StatusCodes.Status200OK)
+        .Produces(StatusCodes.Status400BadRequest)
+        .Produces(StatusCodes.Status401Unauthorized)
+        .Produces(StatusCodes.Status403Forbidden);
 
         return app;
     }

@@ -69,7 +69,7 @@
     <main class="main-content">
       <div class="banner hidden" id="globalBanner"></div>
 
-<!-- Visão Geral -->
+      <!-- Visão Geral -->
       <section class="panel hidden" id="view-overview">
         <div class="panel-header">
           <div>
@@ -185,7 +185,7 @@
       <section class="panel hidden" id="view-configuracao">
         <div class="panel-header">
           <div>
-            <h2>Configuração</h2>
+            <h2>Configuração Comunicação</h2>
             <p>Gerencie as configurações da plataforma e instância da Evolution API.</p>
           </div>
           <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
@@ -221,14 +221,13 @@
     <form class="modal" id="usuarioForm">
       <div class="modal-header">
         <h3 id="usuarioModalTitle">Novo Usuário</h3>
-        <button class="btn btn-ghost btn-sm" id="closeUsuarioModalBtn" type="button">Fechar</button>
       </div>
 
       <div class="banner banner-err hidden" id="usuarioModalErr"></div>
 
       <label for="uNome">Nome Completo</label>
       <input id="uNome" name="nmUsuario" type="text" required />
-      
+
       <label for="uEmpresa">Empresa</label>
       <select id="uEmpresa" name="nmApelidoEmpresa" required></select>
 
@@ -258,30 +257,29 @@
     </form>
   </div>
 
-  <!-- Modal Excluir Usuário -->
-  <div class="modal-backdrop hidden" id="deleteUsuarioModalBackdrop">
-    <div class="modal" role="dialog" aria-modal="true" aria-labelledby="deleteUsuarioModalTitle">
+  <!-- Modal Confirmação Exclusão de Usuário -->
+  <div class="modal-backdrop hidden" id="deleteUsuarioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteUsuarioModalTitle">
+    <div class="modal">
       <div class="modal-header">
         <h3 id="deleteUsuarioModalTitle">Excluir Usuário</h3>
-        <button type="button" class="icon-btn" id="closeDeleteUsuarioModalBtn" aria-label="Fechar">✕</button>
       </div>
-      <div class="modal-body">
-        <div class="banner banner-err hidden" id="deleteUsuarioModalErr"></div>
-        <p id="deleteUsuarioMessage"></p>
-      </div>
-      <div class="modal-footer">
+
+      <div class="banner banner-err hidden" id="deleteUsuarioModalErr"></div>
+
+      <p class="subtitle" id="deleteUsuarioMessage">Confirma a exclusão deste usuário?</p>
+
+      <div class="modal-actions">
         <button type="button" class="btn btn-secondary" id="cancelDeleteUsuarioBtn">Cancelar</button>
         <button type="button" class="btn btn-danger" id="confirmDeleteUsuarioBtn">Excluir</button>
       </div>
     </div>
   </div>
-  
+
   <!-- Modal Empresa -->
   <div class="modal-backdrop hidden" id="empresaModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="empresaModalTitle">
     <form class="modal" id="empresaForm">
       <div class="modal-header">
         <h3 id="empresaModalTitle">Nova Empresa</h3>
-        <button class="btn btn-ghost btn-sm" id="closeEmpresaModalBtn" type="button">Fechar</button>
       </div>
 
       <div class="banner banner-err hidden" id="empresaModalErr"></div>
@@ -319,7 +317,6 @@
     <div class="modal">
       <div class="modal-header">
         <h3 id="deleteEmpresaModalTitle">Excluir Empresa</h3>
-        <button class="btn btn-ghost btn-sm" id="closeDeleteEmpresaModalBtn" type="button">Fechar</button>
       </div>
 
       <div class="banner banner-err hidden" id="deleteEmpresaModalErr"></div>
@@ -327,8 +324,8 @@
       <p class="subtitle" id="deleteEmpresaMessage">Confirma a exclusão desta empresa?</p>
 
       <div class="modal-actions">
-        <button class="btn btn-secondary" id="cancelDeleteEmpresaBtn" type="button">Cancelar</button>
-        <button class="btn btn-danger" id="confirmDeleteEmpresaBtn" type="button">Excluir</button>
+        <button type="button" class="btn btn-secondary" id="cancelDeleteEmpresaBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteEmpresaBtn" type="button">Excluir</button>
       </div>
     </div>
   </div>
@@ -338,7 +335,6 @@
     <form class="modal" id="configuracaoForm">
       <div class="modal-header">
         <h3 id="configuracaoModalTitle">Criar Instância Evolution</h3>
-        <button class="btn btn-ghost btn-sm" id="closeConfiguracaoModalBtn" type="button">Fechar</button>
       </div>
 
       <div class="banner banner-err hidden" id="configuracaoModalErr"></div>
@@ -360,6 +356,60 @@
         <button class="btn btn-primary" id="confirmConfiguracaoBtn" type="submit">Criar Instância</button>
       </div>
     </form>
+  </div>
+
+  <!-- Modal Confirmação Exclusão de Configuração -->
+  <div class="modal-backdrop hidden" id="deleteConfiguracaoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteConfiguracaoModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="deleteConfiguracaoModalTitle">Excluir Configuração</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="deleteConfiguracaoModalErr"></div>
+
+      <p class="subtitle" id="deleteConfiguracaoMessage">
+        Confirma a exclusão da instância na Evolution API e a remoção da configuração desta empresa?
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancelDeleteConfiguracaoBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteConfiguracaoBtn" type="button">Excluir</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal QR Code Conexão WhatsApp -->
+  <div class="modal-backdrop hidden" id="qrCodeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="qrCodeModalTitle">
+    <div class="modal qr-modal">
+      <div class="modal-header">
+        <h3 id="qrCodeModalTitle">Conectar WhatsApp</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="qrCodeModalErr"></div>
+
+      <div id="qrCodePromptStep" class="qr-prompt-box">
+        <p id="qrCodePromptMessage">
+          Instância criada com sucesso. Deseja conectar o telefone agora?
+        </p>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="skipConnectPhoneBtn" type="button">Depois</button>
+          <button class="btn btn-primary" id="confirmConnectPhoneBtn" type="button">Conectar agora</button>
+        </div>
+      </div>
+
+      <div id="qrCodeDisplayStep" class="hidden">
+        <p class="hint" id="qrCodeInstructions">
+          Abra o WhatsApp no celular, vá em <strong>Aparelhos conectados &gt; Conectar um aparelho</strong> e escaneie o QR Code abaixo:
+        </p>
+        <div class="qr-preview-box" id="qrCodePreviewBox">
+          <img id="qrCodeImage" alt="QR Code para conectar WhatsApp" />
+        </div>
+        <div class="modal-actions">
+          <button class="btn btn-secondary" id="refreshQrCodeBtn" type="button">Atualizar QR Code</button>
+          <button class="btn btn-primary" id="doneQrCodeBtn" type="button">Concluir</button>
+        </div>
+      </div>
+    </div>
   </div>
 
   <script src="/config.js"></script>

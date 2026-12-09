@@ -16,7 +16,9 @@ const state = {
   editingUsuarioId: null,
   editingEmpresaId: null,
   deletingUsuario: null,
-  deletingEmpresa: null
+  deletingEmpresa: null,
+  deletingConfiguracao: null,
+  qrConfiguracao: null
 };
 
 const els = {
@@ -56,12 +58,10 @@ const els = {
   uEmpresa: document.getElementById("uEmpresa"),
   uAtivo: document.getElementById("uAtivo"),
   saveUsuarioBtn: document.getElementById("saveUsuarioBtn"),
-  closeUsuarioModalBtn: document.getElementById("closeUsuarioModalBtn"),
   cancelUsuarioBtn: document.getElementById("cancelUsuarioBtn"),
   deleteUsuarioModalBackdrop: document.getElementById("deleteUsuarioModalBackdrop"),
   deleteUsuarioModalErr: document.getElementById("deleteUsuarioModalErr"),
   deleteUsuarioMessage: document.getElementById("deleteUsuarioMessage"),
-  closeDeleteUsuarioModalBtn: document.getElementById("closeDeleteUsuarioModalBtn"),
   cancelDeleteUsuarioBtn: document.getElementById("cancelDeleteUsuarioBtn"),
   confirmDeleteUsuarioBtn: document.getElementById("confirmDeleteUsuarioBtn"),
   // Empresas
@@ -78,12 +78,10 @@ const els = {
   eCnpj: document.getElementById("eCnpj"),
   eAtiva: document.getElementById("eAtiva"),
   saveEmpresaBtn: document.getElementById("saveEmpresaBtn"),
-  closeEmpresaModalBtn: document.getElementById("closeEmpresaModalBtn"),
   cancelEmpresaBtn: document.getElementById("cancelEmpresaBtn"),
   deleteEmpresaModalBackdrop: document.getElementById("deleteEmpresaModalBackdrop"),
   deleteEmpresaModalErr: document.getElementById("deleteEmpresaModalErr"),
   deleteEmpresaMessage: document.getElementById("deleteEmpresaMessage"),
-  closeDeleteEmpresaModalBtn: document.getElementById("closeDeleteEmpresaModalBtn"),
   cancelDeleteEmpresaBtn: document.getElementById("cancelDeleteEmpresaBtn"),
   confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn"),
   // Configuração
@@ -96,16 +94,38 @@ const els = {
   configuracaoModalBackdrop: document.getElementById("configuracaoModalBackdrop"),
   configuracaoForm: document.getElementById("configuracaoForm"),
   configuracaoModalErr: document.getElementById("configuracaoModalErr"),
-  closeConfiguracaoModalBtn: document.getElementById("closeConfiguracaoModalBtn"),
   cancelConfiguracaoBtn: document.getElementById("cancelConfiguracaoBtn"),
   confirmConfiguracaoBtn: document.getElementById("confirmConfiguracaoBtn"),
   cfgEmpresaSelect: document.getElementById("cfgEmpresaSelect"),
   cfgIntegracaoInput: document.getElementById("cfgIntegracaoInput"),
   cfgQrcodeCheckbox: document.getElementById("cfgQrcodeCheckbox"),
+  deleteConfiguracaoModalBackdrop: document.getElementById("deleteConfiguracaoModalBackdrop"),
+  deleteConfiguracaoModalErr: document.getElementById("deleteConfiguracaoModalErr"),
+  deleteConfiguracaoMessage: document.getElementById("deleteConfiguracaoMessage"),
+  cancelDeleteConfiguracaoBtn: document.getElementById("cancelDeleteConfiguracaoBtn"),
+  confirmDeleteConfiguracaoBtn: document.getElementById("confirmDeleteConfiguracaoBtn"),
+  // QR Code Modal
+  qrCodeModalBackdrop: document.getElementById("qrCodeModalBackdrop"),
+  qrCodeModalTitle: document.getElementById("qrCodeModalTitle"),
+  qrCodeModalErr: document.getElementById("qrCodeModalErr"),
+  qrCodePromptStep: document.getElementById("qrCodePromptStep"),
+  qrCodePromptMessage: document.getElementById("qrCodePromptMessage"),
+  qrCodeDisplayStep: document.getElementById("qrCodeDisplayStep"),
+  qrCodeInstructions: document.getElementById("qrCodeInstructions"),
+  qrCodePreviewBox: document.getElementById("qrCodePreviewBox"),
+  qrCodeImage: document.getElementById("qrCodeImage"),
+  skipConnectPhoneBtn: document.getElementById("skipConnectPhoneBtn"),
+  confirmConnectPhoneBtn: document.getElementById("confirmConnectPhoneBtn"),
+  refreshQrCodeBtn: document.getElementById("refreshQrCodeBtn"),
+  doneQrCodeBtn: document.getElementById("doneQrCodeBtn"),
   // Sidebar
   sidebar: document.getElementById("sidebar"),
   toggleSidebarBtn: document.getElementById("toggleSidebarBtn")
 };
+
+function isModalVisible(backdropEl) {
+  return Boolean(backdropEl && !backdropEl.classList.contains("hidden"));
+}
 
 function showBanner(type, text) {
   if (!els.globalBanner) return;
@@ -577,10 +597,12 @@ function openDeleteUsuarioModal(usuario) {
     els.deleteUsuarioMessage.textContent = `Confirma a exclusão do usuário "${usuario.nm_usuario}" (${usuario.ds_email_usuario})?`;
   }
   els.deleteUsuarioModalBackdrop?.classList.remove("hidden");
+  els.cancelDeleteUsuarioBtn?.focus();
 }
 
 function closeDeleteUsuarioModal() {
   els.deleteUsuarioModalBackdrop?.classList.add("hidden");
+  setModalError(els.deleteUsuarioModalErr, null);
   state.deletingUsuario = null;
 }
 
@@ -610,10 +632,12 @@ function openDeleteEmpresaModal(empresa) {
     els.deleteEmpresaMessage.textContent = `Confirma a exclusão permanente da empresa "${empresa.nm_empresa}" (${empresa.nm_apelido_empresa})?`;
   }
   els.deleteEmpresaModalBackdrop?.classList.remove("hidden");
+  els.cancelDeleteEmpresaBtn?.focus();
 }
 
 function closeDeleteEmpresaModal() {
   els.deleteEmpresaModalBackdrop?.classList.add("hidden");
+  setModalError(els.deleteEmpresaModalErr, null);
   state.deletingEmpresa = null;
 }
 
@@ -674,6 +698,141 @@ function normalizeConfigStatus(cfg) {
     "Aguardando criação";
   const cleaned = String(raw || "Aguardando criação").trim();
   return cleaned.toLowerCase() === "connecting" ? "connecting" : cleaned;
+}
+
+function buildQrCodeDataUrl(rawBase64) {
+  const cleaned = String(rawBase64 || "").trim();
+  if (!cleaned) return "";
+  if (cleaned.startsWith("data:image/")) return cleaned;
+  return `data:image/png;base64,${cleaned}`;
+}
+
+async function resolveQrCodeBase64(cfg = null) {
+  const direct =
+    cfg?.ds_qrcode_base64 ??
+    cfg?.DsQrcodeBase64 ??
+    state.qrConfiguracao?.ds_qrcode_base64 ??
+    state.qrConfiguracao?.DsQrcodeBase64 ??
+    state.configuracaoAtual?.ds_qrcode_base64 ??
+    state.configuracaoAtual?.DsQrcodeBase64 ??
+    "";
+
+  if (String(direct || "").trim()) {
+    return String(direct).trim();
+  }
+
+  const latest = await carregarViewConfiguracao();
+  const fromDb =
+    latest?.ds_qrcode_base64 ??
+    latest?.DsQrcodeBase64 ??
+    "";
+
+  return String(fromDb || "").trim();
+}
+
+function closeQrCodeModal() {
+  els.qrCodeModalBackdrop?.classList.add("hidden");
+  setModalError(els.qrCodeModalErr, null);
+  state.qrConfiguracao = null;
+}
+
+async function refreshEvolutionConnectionStatus() {
+  const cacheBust = `_t=${Date.now()}`;
+  const rawResp = await apiFetch(`/api/configuracao/evolution?${cacheBust}`, {
+    cache: "no-store"
+  });
+  return rawResp && typeof rawResp === "object" && !Array.isArray(rawResp)
+    ? (rawResp.data ?? rawResp.configuracao ?? rawResp)
+    : null;
+}
+
+async function finishQrCodeModalFlow() {
+  if (els.doneQrCodeBtn) els.doneQrCodeBtn.disabled = true;
+  if (els.refreshQrCodeBtn) els.refreshQrCodeBtn.disabled = true;
+
+  try {
+    await refreshEvolutionConnectionStatus();
+    const latest = await carregarViewConfiguracao();
+    renderConfiguracaoSummary(latest);
+    closeQrCodeModal();
+  } catch (err) {
+    console.error("Erro ao atualizar status da Evolution após leitura do QR Code:", err);
+    const latest = await carregarViewConfiguracao();
+    renderConfiguracaoSummary(latest);
+    closeQrCodeModal();
+  } finally {
+    if (els.doneQrCodeBtn) els.doneQrCodeBtn.disabled = false;
+    if (els.refreshQrCodeBtn) els.refreshQrCodeBtn.disabled = false;
+  }
+}
+
+function openQrCodePromptModal(cfg = null) {
+  state.qrConfiguracao = cfg || state.configuracaoAtual || null;
+  setModalError(els.qrCodeModalErr, null);
+
+  const instanceName =
+    state.qrConfiguracao?.nm_instancia_evolution ??
+    state.qrConfiguracao?.NmInstanciaEvolution ??
+    state.session?.empresa?.nm_apelido_empresa ??
+    "";
+
+  if (els.qrCodeModalTitle) {
+    els.qrCodeModalTitle.textContent = instanceName
+      ? `Conectar WhatsApp — ${instanceName}`
+      : "Conectar WhatsApp";
+  }
+
+  if (els.qrCodePromptMessage) {
+    els.qrCodePromptMessage.textContent = instanceName
+      ? `A instância "${instanceName}" foi criada com sucesso. Deseja conectar o telefone agora?`
+      : "A instância foi criada com sucesso. Deseja conectar o telefone agora?";
+  }
+
+  els.qrCodePromptStep?.classList.remove("hidden");
+  els.qrCodeDisplayStep?.classList.add("hidden");
+  if (els.qrCodeImage) {
+    els.qrCodeImage.removeAttribute("src");
+  }
+
+  els.qrCodeModalBackdrop?.classList.remove("hidden");
+  els.confirmConnectPhoneBtn?.focus();
+}
+
+async function showQrCodeInModal(cfg = null) {
+  setModalError(els.qrCodeModalErr, null);
+  if (els.confirmConnectPhoneBtn) els.confirmConnectPhoneBtn.disabled = true;
+  if (els.refreshQrCodeBtn) els.refreshQrCodeBtn.disabled = true;
+
+  try {
+    const targetCfg = cfg || state.qrConfiguracao || state.configuracaoAtual;
+    const base64 = await resolveQrCodeBase64(targetCfg);
+    const dataUrl = buildQrCodeDataUrl(base64);
+
+    if (!dataUrl) {
+      setModalError(
+        els.qrCodeModalErr,
+        "QR Code (ds_qrcode_base64) ainda não disponível para esta instância."
+      );
+      els.qrCodeDisplayStep?.classList.add("hidden");
+      els.qrCodePromptStep?.classList.remove("hidden");
+      return;
+    }
+
+    if (els.qrCodeImage) {
+      els.qrCodeImage.src = dataUrl;
+    }
+
+    els.qrCodePromptStep?.classList.add("hidden");
+    els.qrCodeDisplayStep?.classList.remove("hidden");
+  } catch (err) {
+    setModalError(
+      els.qrCodeModalErr,
+      err?.message || "Não foi possível carregar o QR Code da instância."
+    );
+  } finally {
+    if (els.confirmConnectPhoneBtn) els.confirmConnectPhoneBtn.disabled = false;
+    if (els.refreshQrCodeBtn) els.refreshQrCodeBtn.disabled = false;
+  }
 }
 
 function renderConfiguracaoSummary(cfg = null) {
@@ -746,11 +905,7 @@ async function carregarViewConfiguracao() {
   const elIntegracao = els.cfgIntegracao || document.getElementById("cfgIntegracao");
 
   try {
-    const rawResp = await apiFetch("/api/configuracao/evolution");
-    const cfg =
-      rawResp && typeof rawResp === "object" && !Array.isArray(rawResp)
-        ? (rawResp.data ?? rawResp.configuracao ?? rawResp)
-        : null;
+    const cfg = await refreshEvolutionConnectionStatus();
 
     state.configuracaoAtual = cfg;
     renderOverviewStatus(state.configuracaoAtual);
@@ -820,10 +975,38 @@ async function carregarViewConfiguracao() {
     if (btnExcluir) {
       btnExcluir.style.display = "none";
     }
+
+    return null;
   }
 }
 
-els.delConfiguracaoBtn?.addEventListener("click", async () => {
+function openDeleteConfiguracaoModal() {
+  const instanciaNome =
+    state.configuracaoAtual?.nm_instancia_evolution ??
+    state.configuracaoAtual?.NmInstanciaEvolution ??
+    state.session?.empresa?.nm_apelido_empresa ??
+    "";
+
+  state.deletingConfiguracao = state.configuracaoAtual || { nm_instancia_evolution: instanciaNome };
+  setModalError(els.deleteConfiguracaoModalErr, null);
+
+  if (els.deleteConfiguracaoMessage) {
+    els.deleteConfiguracaoMessage.textContent = instanciaNome
+      ? `Confirma a exclusão da instância "${instanciaNome}" na Evolution API e a remoção da configuração desta empresa?`
+      : "Confirma a exclusão da instância na Evolution API e a remoção da configuração desta empresa?";
+  }
+
+  els.deleteConfiguracaoModalBackdrop?.classList.remove("hidden");
+  els.cancelDeleteConfiguracaoBtn?.focus();
+}
+
+function closeDeleteConfiguracaoModal() {
+  els.deleteConfiguracaoModalBackdrop?.classList.add("hidden");
+  setModalError(els.deleteConfiguracaoModalErr, null);
+  state.deletingConfiguracao = null;
+}
+
+els.delConfiguracaoBtn?.addEventListener("click", () => {
   hideBanner();
 
   if (!canManageConfiguracao()) {
@@ -831,20 +1014,22 @@ els.delConfiguracaoBtn?.addEventListener("click", async () => {
     return;
   }
 
-  const instanciaNome =
-    state.configuracaoAtual?.nm_instancia_evolution ??
-    state.configuracaoAtual?.NmInstanciaEvolution ??
-    state.session?.empresa?.nm_apelido_empresa ??
-    "";
+  openDeleteConfiguracaoModal();
+});
 
-  const confirmou = window.confirm(
-    instanciaNome
-      ? `Confirma a exclusão da instância "${instanciaNome}" na Evolution API e a remoção da configuração desta empresa?`
-      : "Confirma a exclusão da instância na Evolution API e a remoção da configuração desta empresa?"
-  );
+els.cancelDeleteConfiguracaoBtn?.addEventListener("click", closeDeleteConfiguracaoModal);
 
-  if (!confirmou) return;
+els.deleteConfiguracaoModalBackdrop?.addEventListener("click", (ev) => {
+  if (ev.target === els.deleteConfiguracaoModalBackdrop) {
+    closeDeleteConfiguracaoModal();
+  }
+});
 
+els.confirmDeleteConfiguracaoBtn?.addEventListener("click", async () => {
+  if (!state.deletingConfiguracao) return;
+
+  setModalError(els.deleteConfiguracaoModalErr, null);
+  if (els.confirmDeleteConfiguracaoBtn) els.confirmDeleteConfiguracaoBtn.disabled = true;
   if (els.delConfiguracaoBtn) els.delConfiguracaoBtn.disabled = true;
 
   try {
@@ -853,6 +1038,7 @@ els.delConfiguracaoBtn?.addEventListener("click", async () => {
     });
 
     state.configuracaoAtual = null;
+    closeDeleteConfiguracaoModal();
     renderConfiguracaoSummary(null);
     await carregarViewConfiguracao();
 
@@ -863,8 +1049,12 @@ els.delConfiguracaoBtn?.addEventListener("click", async () => {
         : "Configuração removida com sucesso."
     );
   } catch (err) {
-    showBanner("err", err.message || "Falha ao excluir a configuração da instância.");
+    setModalError(
+      els.deleteConfiguracaoModalErr,
+      err?.message || "Falha ao excluir a configuração da instância."
+    );
   } finally {
+    if (els.confirmDeleteConfiguracaoBtn) els.confirmDeleteConfiguracaoBtn.disabled = false;
     if (els.delConfiguracaoBtn) els.delConfiguracaoBtn.disabled = false;
   }
 });
@@ -872,6 +1062,45 @@ els.delConfiguracaoBtn?.addEventListener("click", async () => {
 function closeConfiguracaoModal() {
   els.configuracaoModalBackdrop?.classList.add("hidden");
   setModalError(els.configuracaoModalErr, null);
+}
+
+function handleEscapeKeydown(ev) {
+  if (ev.key !== "Escape") return;
+
+  if (isModalVisible(els.deleteConfiguracaoModalBackdrop)) {
+    ev.preventDefault();
+    closeDeleteConfiguracaoModal();
+    return;
+  }
+
+  if (isModalVisible(els.configuracaoModalBackdrop)) {
+    ev.preventDefault();
+    closeConfiguracaoModal();
+    return;
+  }
+
+  if (isModalVisible(els.deleteEmpresaModalBackdrop)) {
+    ev.preventDefault();
+    closeDeleteEmpresaModal();
+    return;
+  }
+
+  if (isModalVisible(els.empresaModalBackdrop)) {
+    ev.preventDefault();
+    closeEmpresaModal();
+    return;
+  }
+
+  if (isModalVisible(els.deleteUsuarioModalBackdrop)) {
+    ev.preventDefault();
+    closeDeleteUsuarioModal();
+    return;
+  }
+
+  if (isModalVisible(els.usuarioModalBackdrop)) {
+    ev.preventDefault();
+    closeUsuarioModal();
+  }
 }
 
 els.usuarioForm?.addEventListener("submit", async (e) => {
@@ -960,6 +1189,8 @@ els.empresaForm?.addEventListener("submit", async (e) => {
 });
 
 // Event listeners
+document.addEventListener("keydown", handleEscapeKeydown);
+
 document.querySelectorAll(".nav-tab").forEach((btn) => {
   btn.addEventListener("click", () => switchTab(btn.dataset.tab));
 });
@@ -972,11 +1203,15 @@ els.logoutBtn?.addEventListener("click", () => {
 els.usuarioSearch?.addEventListener("input", renderUsuariosTable);
 els.usuarioStatusFilter?.addEventListener("change", renderUsuariosTable);
 els.newUsuarioBtn?.addEventListener("click", () => openUsuarioModal());
-els.closeUsuarioModalBtn?.addEventListener("click", closeUsuarioModal);
 els.cancelUsuarioBtn?.addEventListener("click", closeUsuarioModal);
 
-els.closeDeleteUsuarioModalBtn?.addEventListener("click", closeDeleteUsuarioModal);
 els.cancelDeleteUsuarioBtn?.addEventListener("click", closeDeleteUsuarioModal);
+
+els.deleteUsuarioModalBackdrop?.addEventListener("click", (ev) => {
+  if (ev.target === els.deleteUsuarioModalBackdrop) {
+    closeDeleteUsuarioModal();
+  }
+});
 
 els.confirmDeleteUsuarioBtn?.addEventListener("click", async () => {
   if (!state.deletingUsuario) return;
@@ -1001,11 +1236,17 @@ els.confirmDeleteUsuarioBtn?.addEventListener("click", async () => {
 els.empresaSearch?.addEventListener("input", renderEmpresasTable);
 els.empresaStatusFilter?.addEventListener("change", renderEmpresasTable);
 els.newEmpresaBtn?.addEventListener("click", () => openEmpresaModal());
-els.closeEmpresaModalBtn?.addEventListener("click", closeEmpresaModal);
 els.cancelEmpresaBtn?.addEventListener("click", closeEmpresaModal);
 
-els.closeDeleteEmpresaModalBtn?.addEventListener("click", closeDeleteEmpresaModal);
-els.cancelDeleteEmpresaBtn?.addEventListener("click", closeDeleteEmpresaModal);
+els.cancelDeleteEmpresaBtn?.addEventListener("click", () => {
+  closeDeleteEmpresaModal();
+});
+
+els.deleteEmpresaModalBackdrop?.addEventListener("click", (ev) => {
+  if (ev.target === els.deleteEmpresaModalBackdrop) {
+    closeDeleteEmpresaModal();
+  }
+});
 
 els.confirmDeleteEmpresaBtn?.addEventListener("click", async () => {
   if (!state.deletingEmpresa) return;
@@ -1033,7 +1274,6 @@ els.newConfiguracaoBtn?.addEventListener("click", () => {
   openConfiguracaoModal();
 });
 
-els.closeConfiguracaoModalBtn?.addEventListener("click", closeConfiguracaoModal);
 els.cancelConfiguracaoBtn?.addEventListener("click", closeConfiguracaoModal);
 
 els.configuracaoModalBackdrop?.addEventListener("click", (ev) => {
@@ -1067,11 +1307,35 @@ els.configuracaoForm?.addEventListener("submit", async (ev) => {
       "ok",
       `Instância "${cfg.nm_instancia_evolution}" criada/salva com sucesso (status: ${cfg.ds_status_conexao || "ok"}).`
     );
+    openQrCodePromptModal(cfg);
   } catch (err) {
     setModalError(els.configuracaoModalErr, err.message);
   } finally {
     if (els.confirmConfiguracaoBtn) els.confirmConfiguracaoBtn.disabled = false;
   }
+});
+
+// QR Code Modal listeners
+els.skipConnectPhoneBtn?.addEventListener("click", closeQrCodeModal);
+els.doneQrCodeBtn?.addEventListener("click", finishQrCodeModalFlow);
+
+els.qrCodeModalBackdrop?.addEventListener("click", (ev) => {
+  if (ev.target === els.qrCodeModalBackdrop) {
+    finishQrCodeModalFlow();
+  }
+});
+
+els.confirmConnectPhoneBtn?.addEventListener("click", async () => {
+  await showQrCodeInModal(state.qrConfiguracao);
+});
+
+els.refreshQrCodeBtn?.addEventListener("click", async () => {
+  const latest = await carregarViewConfiguracao();
+  renderConfiguracaoSummary(latest);
+  if (latest) {
+    state.qrConfiguracao = latest;
+  }
+  await showQrCodeInModal(latest);
 });
 
 async function init() {

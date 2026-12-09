@@ -750,11 +750,42 @@ tbody tr:hover {
   accent-color: var(--primary);
 }
 
-.modal-actions {
+.modal-actions,
+.modal-footer {
   display: flex;
   justify-content: flex-end;
   gap: 10px;
   margin-top: 8px;
+}
+
+.qr-modal {
+  max-width: 480px;
+}
+
+.qr-prompt-box p {
+  margin: 0 0 16px;
+  color: var(--text);
+  font-size: 0.94rem;
+}
+
+.qr-preview-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 18px;
+  margin: 12px 0 18px;
+  background: var(--surface-alt);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.qr-preview-box img {
+  display: block;
+  width: 240px;
+  max-width: 100%;
+  height: auto;
+  border-radius: var(--radius-sm);
+  background: #ffffff;
 }
 
 code {

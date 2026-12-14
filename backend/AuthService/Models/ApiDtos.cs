@@ -10,7 +10,8 @@ public sealed record EmpresaUpsertRequest(
     string? NmEmpresa,
     string? NmApelidoEmpresa,
     string? NmCnpjEmpresa,
-    bool IsActiveEmpresa = true
+    bool IsActiveEmpresa = true,
+    string? DsRepositorioArquivos = null
 );
 
 public sealed record UsuarioCreateRequest(
@@ -39,7 +40,8 @@ public sealed record UsuarioAuthRow(
     string NmUsuario,
     string DsEmailUsuario,
     string DsPasswordUsuario,
-    string DsRoleUsuario
+    string DsRoleUsuario,
+    string? DsRepositorioArquivos = null
 );
 
 public sealed record EmpresaResponse(
@@ -47,7 +49,8 @@ public sealed record EmpresaResponse(
     [property: JsonPropertyName("nm_empresa")] string NmEmpresa,
     [property: JsonPropertyName("nm_apelido_empresa")] string NmApelidoEmpresa,
     [property: JsonPropertyName("nm_cnpj_empresa")] string NmCnpjEmpresa,
-    [property: JsonPropertyName("is_active_empresa")] bool IsActiveEmpresa
+    [property: JsonPropertyName("is_active_empresa")] bool IsActiveEmpresa,
+    [property: JsonPropertyName("ds_repositorio_arquivos")] string? DsRepositorioArquivos = null
 );
 
 public sealed record UsuarioResponse(
@@ -61,7 +64,7 @@ public sealed record UsuarioResponse(
 );
 
 public sealed record ConfiguracaoEvolutionResponse(
-    [property: JsonPropertyName("id_configuracao")] Guid IdConfiguracao,
+    [property: JsonPropertyName("id_configuracao_evolution")] Guid IdConfiguracaoEvolution,
     [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
     [property: JsonPropertyName("nm_instancia_evolution")] string NmInstanciaEvolution,
     [property: JsonPropertyName("ds_instance_id")] string? DsInstanceId,

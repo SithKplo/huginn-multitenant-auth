@@ -12,12 +12,16 @@ namespace AuthService.Endpoints;
 
 public static class AuthEndpoints
 {
+    /// <summary>
+    /// Registra os endpoints de autenticação (/api/auth/login, /api/auth/me e /api/auth/dev-hash em ambiente de desenvolvimento).
+    /// </summary>
     public static IEndpointRouteBuilder MapAuthEndpoints(
         this IEndpointRouteBuilder app,
         bool isDevelopment,
         string jwtKey,
         string jwtIssuer)
     {
+        // Endpoint auxiliar apenas para ambiente de desenvolvimento gerar hashes BCrypt.
         if (isDevelopment)
         {
             app.MapPost("/api/auth/dev-hash", ([FromBody] HashRequest req) =>
@@ -34,6 +38,7 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status400BadRequest);
         }
 
+        // Autentica usuário ativo em empresa ativa, verifica senha BCrypt e emite token JWT.
         app.MapPost("/api/auth/login", async (
             [FromBody] LoginRequest req,
             DbConnectionFactory db,
@@ -54,7 +59,8 @@ public static class AuthEndpoints
                     u.nm_usuario AS NmUsuario,
                     u.ds_email_usuario AS DsEmailUsuario,
                     u.ds_password_usuario AS DsPasswordUsuario,
-                    u.ds_role_usuario AS DsRoleUsuario
+                    u.ds_role_usuario AS DsRoleUsuario,
+                    e.ds_repositorio_arquivos AS DsRepositorioArquivos
                 FROM tb_usuarios u
                 INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
                 WHERE LOWER(u.ds_email_usuario) = LOWER(@DsEmailUsuario)
@@ -107,7 +113,8 @@ public static class AuthEndpoints
                     id_empresa = row.IdEmpresa,
                     nm_empresa = row.NmEmpresa,
                     nm_apelido_empresa = row.NmApelidoEmpresa,
-                    nm_cnpj_empresa = row.NmCnpjEmpresa
+                    nm_cnpj_empresa = row.NmCnpjEmpresa,
+                    ds_repositorio_arquivos = row.DsRepositorioArquivos
                 },
                 usuario = new
                 {
@@ -123,6 +130,7 @@ public static class AuthEndpoints
         .Produces(StatusCodes.Status200OK)
         .Produces(StatusCodes.Status401Unauthorized);
 
+        // Consulta os dados atualizados da empresa e do usuário da sessão JWT ativa.
         app.MapGet("/api/auth/me", async (
             ClaimsPrincipal user,
             DbConnectionFactory db,
@@ -143,7 +151,8 @@ public static class AuthEndpoints
                     u.nm_usuario AS NmUsuario,
                     u.ds_email_usuario AS DsEmailUsuario,
                     '' AS DsPasswordUsuario,
-                    u.ds_role_usuario AS DsRoleUsuario
+                    u.ds_role_usuario AS DsRoleUsuario,
+                    e.ds_repositorio_arquivos AS DsRepositorioArquivos
                 FROM tb_usuarios u
                 INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
                 WHERE u.id_usuario = @IdUsuario
@@ -169,7 +178,8 @@ public static class AuthEndpoints
                     id_empresa = row.IdEmpresa,
                     nm_empresa = row.NmEmpresa,
                     nm_apelido_empresa = row.NmApelidoEmpresa,
-                    nm_cnpj_empresa = row.NmCnpjEmpresa
+                    nm_cnpj_empresa = row.NmCnpjEmpresa,
+                    ds_repositorio_arquivos = row.DsRepositorioArquivos
                 },
                 usuario = new
                 {

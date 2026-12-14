@@ -16,7 +16,7 @@ O ecossistema **Huginn** é uma plataforma multi-tenant hospedada em uma VPS Ubu
 2. **Autenticação e Gestão Multi-Tenant (`SithKplo/huginn-multitenant-auth`):**
    - **Backend (`AuthService`):** API REST em **C# / .NET 9.0** (Minimal API, Dapper, Npgsql, BCrypt.Net-Next, JWT HMAC-SHA256) rodando na porta `5080`.
    - **Frontend (`auth-web`):** Aplicação **Node.js 20** servindo interface web na porta `3000` e expondo configurações dinâmicas (`/config.js`) com `AUTH_API_URL`.
-   - **Banco de Dados:** **PostgreSQL 14** (`huginn_bot`) compartilhado na rede Docker overlay `HuginnNet`.
+   - **Banco de Dados:** **PostgreSQL 14** (`huginn_mind`) compartilhado na rede Docker overlay `HuginnNet`.
 
 ---
 
@@ -29,12 +29,12 @@ O ecossistema **Huginn** é uma plataforma multi-tenant hospedada em uma VPS Ubu
 - **Serviços da Stack `huginn-auth`:**
   - `huginn-auth_auth-api` -> Imagem local `huginn-auth-api:latest` | Domínio: `https://auth-api.huginn.tec.br` | Porta interna: `5080`
   - `huginn-auth_auth-web` -> Imagem local `huginn-auth-web:latest` | Domínio: `https://auth.huginn.tec.br` | Porta interna: `3000`
-  - **PostgreSQL na rede `HuginnNet`:** Serviço `postgres_postgres` (porta `5432`, banco `huginn_bot`).
+  - **PostgreSQL na rede `HuginnNet`:** Serviço `postgres_postgres` (porta `5432`, banco `huginn_mind`).
 
 ### Variáveis de Ambiente em Produção (Portainer Stack)
 - **`auth-api`:**
   - `ASPNETCORE_ENVIRONMENT=Production`
-  - `ConnectionStrings__HuginnBotDb=Host=postgres_postgres;Port=5432;Database=huginn_bot;Username=<USER>;Password=<PASSWORD>`
+  - `ConnectionStrings__HuginnBotDb=Host=postgres_postgres;Port=5432;Database=huginn_mind;Username=<USER>;Password=<PASSWORD>`
   - `Jwt__Key=<CHAVE_HEX_256_BITS_OU_MAIOR>` (gerada via `openssl rand -hex 32`)
   - `Jwt__Issuer=huginn-auth-service`
 - **`auth-web`:**
@@ -43,7 +43,7 @@ O ecossistema **Huginn** é uma plataforma multi-tenant hospedada em uma VPS Ubu
 
 ---
 
-## 3. Modelo de Dados (`huginn_bot` - PostgreSQL)
+## 3. Modelo de Dados (`huginn_mind` - PostgreSQL)
 
 O isolamento multi-tenant utiliza `id_empresa` como chave de partição lógica entre as empresas cadastradas:
 

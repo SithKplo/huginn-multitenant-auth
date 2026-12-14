@@ -157,7 +157,7 @@
         </div>
 
         <div class="toolbar">
-          <input id="empresaSearch" type="search" placeholder="Buscar por nome, apelido ou CNPJ..." />
+          <input id="empresaSearch" type="search" placeholder="Buscar por nome, apelido, CNPJ ou repositório..." />
           <select id="empresaStatusFilter" aria-label="Filtrar status de empresas">
             <option value="all">Todos os status</option>
             <option value="active">Somente ativas</option>
@@ -172,6 +172,7 @@
                 <th>Razão Social</th>
                 <th>Apelido</th>
                 <th>CNPJ</th>
+                <th>Repositório</th>
                 <th>Status</th>
                 <th>Ações</th>
               </tr>
@@ -190,6 +191,31 @@
           </div>
           <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
             <button class="btn btn-primary" id="newConfiguracaoBtn" type="button">Nova Configuração</button>
+
+            <button
+              class="btn btn-secondary btn-icon"
+              id="connectTelefoneBtn"
+              type="button"
+              aria-label="Conectar telefone"
+              title="Conectar telefone (QR Code)"
+              style="display: none;"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"></path>
+              </svg>
+            </button>
+
             <button class="btn btn-danger" id="delConfiguracaoBtn" type="button" style="display: none;">Excluir Configuração</button>
           </div>
         </div>
@@ -287,8 +313,15 @@
       <label for="eNome">Razão Social / Nome</label>
       <input id="eNome" name="nmEmpresa" type="text" placeholder="ex: FE/NI Consulting" required />
 
-      <label for="eApelido">Apelido (identificador de login)</label>
-      <input id="eApelido" name="nmApelidoEmpresa" type="text" placeholder="ex: feni" required />
+      <label for="eApelido">Apelido (Instância Evolution)</label>
+      <input
+        id="eApelido"
+        name="nmApelidoEmpresa"
+        type="text"
+        pattern="[a-zA-Z0-9]+"
+        title="Use apenas letras e números, sem caracteres especiais."
+        required
+      />
 
       <label for="eCnpj">CNPJ</label>
       <input
@@ -299,6 +332,14 @@
         maxlength="18"
         placeholder="00.000.000/0000-00"
       />
+
+      <label for="eRepositorio">Repositório de Arquivos</label>
+      <select id="eRepositorio" name="dsRepositorioArquivos">
+        <option value="">Não informado</option>
+        <option value="SharePoint">SharePoint</option>
+        <option value="Google Drive">Google Drive</option>
+        <option value="AWS S3">AWS S3</option>
+      </select>
 
       <label class="checkbox-row">
         <input id="eAtiva" name="isActiveEmpresa" type="checkbox" checked />

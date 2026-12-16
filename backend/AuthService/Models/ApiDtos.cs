@@ -90,3 +90,21 @@ public sealed record ConfiguracaoEvolutionResponse(
     [property: JsonPropertyName("dt_criacao")] DateTime DtCriacao,
     [property: JsonPropertyName("dt_atualizacao")] DateTime DtAtualizacao
 );
+
+public sealed record ConfiguracaoRepositorioUpsertRequest(
+    [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
+    [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
+    [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo = true
+);
+
+public sealed record ConfiguracaoRepositorioResponse(
+    [property: JsonPropertyName("id_configuracao_repositorio")] Guid? IdConfiguracaoRepositorio,
+    [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
+    [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
+    [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo,
+    [property: JsonPropertyName("dt_criacao")] DateTime? DtCriacao,
+    [property: JsonPropertyName("dt_atualizacao")] DateTime? DtAtualizacao
+);

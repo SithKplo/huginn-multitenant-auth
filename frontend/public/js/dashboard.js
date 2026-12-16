@@ -13,12 +13,14 @@ const state = {
   usuarios: [],
   empresas: [],
   configuracaoAtual: null,
+  repositorioAtual: null,
   qrConfiguracao: null,
   editingUsuarioId: null,
   editingEmpresaId: null,
   deletingUsuario: null,
   deletingEmpresa: null,
-  deletingConfiguracao: null
+  deletingConfiguracao: null,
+  deletingRepositorio: null
 };
 
 const els = {
@@ -105,6 +107,7 @@ const els = {
   cancelDeleteEmpresaBtn: document.getElementById("cancelDeleteEmpresaBtn"),
   confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn"),
 
+  viewConfiguracaoRepositorio: document.getElementById("view-configuracao-repositorio"),
   newConfiguracaoBtn: document.getElementById("newConfiguracaoBtn"),
   connectTelefoneBtn: document.getElementById("connectTelefoneBtn"),
   delConfiguracaoBtn: document.getElementById("delConfiguracaoBtn"),
@@ -112,6 +115,13 @@ const els = {
   cfgInstanciaNome: document.getElementById("cfgInstanciaNome"),
   cfgStatusConexao: document.getElementById("cfgStatusConexao"),
   cfgIntegracao: document.getElementById("cfgIntegracao"),
+
+  newRepositorioBtn: document.getElementById("newRepositorioBtn"),
+  delRepositorioBtn: document.getElementById("delRepositorioBtn"),
+  repoAzureTenantId: document.getElementById("repoAzureTenantId"),
+  repoSharepointPath: document.getElementById("repoSharepointPath"),
+  repoDifyKnowledgeId: document.getElementById("repoDifyKnowledgeId"),
+  repoStatusAtivo: document.getElementById("repoStatusAtivo"),
 
   configuracaoModalBackdrop: document.getElementById("configuracaoModalBackdrop"),
   configuracaoForm: document.getElementById("configuracaoForm"),
@@ -122,6 +132,22 @@ const els = {
   cfgEmpresaSelect: document.getElementById("cfgEmpresaSelect"),
   cfgIntegracaoInput: document.getElementById("cfgIntegracaoInput"),
   cfgQrcodeCheckbox: document.getElementById("cfgQrcodeCheckbox"),
+
+  repositorioModalBackdrop: document.getElementById("repositorioModalBackdrop"),
+  repositorioForm: document.getElementById("repositorioForm"),
+  repositorioModalTitle: document.getElementById("repositorioModalTitle"),
+  repositorioModalErr: document.getElementById("repositorioModalErr"),
+  cfgAzureTenantId: document.getElementById("cfgAzureTenantId"),
+  cfgSharepointPath: document.getElementById("cfgSharepointPath"),
+  cfgRepoAtivo: document.getElementById("cfgRepoAtivo"),
+  cancelRepositorioBtn: document.getElementById("cancelRepositorioBtn"),
+  btnSalvarRepositorio: document.getElementById("btnSalvarRepositorio"),
+
+  deleteRepositorioModalBackdrop: document.getElementById("deleteRepositorioModalBackdrop"),
+  deleteRepositorioModalErr: document.getElementById("deleteRepositorioModalErr"),
+  deleteRepositorioMessage: document.getElementById("deleteRepositorioMessage"),
+  cancelDeleteRepositorioBtn: document.getElementById("cancelDeleteRepositorioBtn"),
+  confirmDeleteRepositorioBtn: document.getElementById("confirmDeleteRepositorioBtn"),
 
   deleteConfiguracaoModalBackdrop: document.getElementById("deleteConfiguracaoModalBackdrop"),
   deleteConfiguracaoModalErr: document.getElementById("deleteConfiguracaoModalErr"),
@@ -782,6 +808,143 @@ function canManageConfiguracao() {
   return role === "superadmin" || role === "admin";
 }
 
+// --- Configuração Repositório ---
+function normalizeRepositorioPayload(rawResp) {
+  const repoObj =
+    rawResp && typeof rawResp === "object" && !Array.isArray(rawResp)
+      ? (rawResp.data ?? rawResp.repositorio ?? rawResp)
+      : null;
+
+  const azureTenantId = String(
+    repoObj?.cd_azure_tenant_id ??
+      repoObj?.cdAzureTenantId ??
+      repoObj?.CdAzureTenantId ??
+      ""
+  ).trim();
+
+  const sharepointPath = String(
+    repoObj?.ds_sharepoint_path ??
+      repoObj?.dsSharepointPath ??
+      repoObj?.DsSharepointPath ??
+      ""
+  ).trim();
+
+  const difyKnowledgeId = String(
+    repoObj?.id_dify_knowledge ??
+      repoObj?.idDifyKnowledge ??
+      repoObj?.IdDifyKnowledge ??
+      ""
+  ).trim();
+
+  const hasRecord = Boolean(
+    repoObj?.id_configuracao_repositorio ||
+      repoObj?.idConfiguracaoRepositorio ||
+      azureTenantId ||
+      sharepointPath ||
+      difyKnowledgeId
+  );
+
+  if (!hasRecord) return null;
+
+  return {
+    ...(repoObj || {}),
+    cd_azure_tenant_id: azureTenantId,
+    ds_sharepoint_path: sharepointPath,
+    id_dify_knowledge: difyKnowledgeId
+  };
+}
+
+function renderRepositorioSummary(repo = state.repositorioAtual) {
+  const activeRepo = repo ?? state.repositorioAtual;
+  const tenantId = activeRepo?.cd_azure_tenant_id || "-";
+  const spPath = activeRepo?.ds_sharepoint_path || "-";
+  const difyId = activeRepo?.id_dify_knowledge || "-";
+
+  const hasConfig = Boolean(
+    activeRepo && (activeRepo.cd_azure_tenant_id || activeRepo.ds_sharepoint_path || activeRepo.id_dify_knowledge)
+  );
+
+  if (els.repoAzureTenantId) els.repoAzureTenantId.textContent = tenantId || "-";
+  if (els.repoSharepointPath) els.repoSharepointPath.textContent = spPath || "-";
+  if (els.repoDifyKnowledgeId) els.repoDifyKnowledgeId.textContent = difyId || "-";
+
+  if (els.repoStatusAtivo) {
+    els.repoStatusAtivo.textContent = hasConfig ? "Configurado" : "Não configurado";
+    els.repoStatusAtivo.classList.remove("badge-ok", "badge-off");
+    if (hasConfig) {
+      els.repoStatusAtivo.classList.add("badge-ok");
+    }
+  }
+
+  if (els.delRepositorioBtn) {
+    els.delRepositorioBtn.style.display = hasConfig ? "inline-flex" : "none";
+  }
+}
+
+async function carregarViewRepositorio() {
+  try {
+    const rawResp = await apiFetch(`/api/configuracao/repositorio?_t=${Date.now()}`, {
+      cache: "no-store"
+    });
+    const repo = normalizeRepositorioPayload(rawResp);
+    state.repositorioAtual = repo;
+    renderRepositorioSummary(repo);
+    return repo;
+  } catch (err) {
+    console.warn("Falha ao consultar configuração de repositório:", err);
+    renderRepositorioSummary(state.repositorioAtual);
+    return state.repositorioAtual;
+  }
+}
+
+async function openRepositorioModal() {
+  if (!canManageConfiguracao()) {
+    showBanner("err", "Apenas usuários SuperAdmin ou Admin podem configurar repositórios.");
+    return;
+  }
+
+  setModalError(els.repositorioModalErr, null);
+  const currentRepo = (await carregarViewRepositorio()) || state.repositorioAtual;
+
+  if (els.repositorioModalTitle) {
+    els.repositorioModalTitle.textContent = currentRepo ? "Editar Repositório" : "Novo Repositório";
+  }
+  if (els.cfgAzureTenantId) {
+    els.cfgAzureTenantId.value = currentRepo?.cd_azure_tenant_id || "";
+  }
+  if (els.cfgSharepointPath) {
+    els.cfgSharepointPath.value = currentRepo?.ds_sharepoint_path || "";
+  }
+  if (els.cfgRepoAtivo) {
+    els.cfgRepoAtivo.checked = true;
+  }
+
+  els.repositorioModalBackdrop?.classList.remove("hidden");
+  els.cfgAzureTenantId?.focus();
+}
+
+function closeRepositorioModal() {
+  els.repositorioModalBackdrop?.classList.add("hidden");
+  setModalError(els.repositorioModalErr, null);
+}
+
+function openDeleteRepositorioModal() {
+  state.deletingRepositorio = state.repositorioAtual || {};
+  setModalError(els.deleteRepositorioModalErr, null);
+  if (els.deleteRepositorioMessage) {
+    const empresaNome = state.session?.empresa?.nm_empresa || "desta empresa";
+    els.deleteRepositorioMessage.textContent = `Confirma a exclusão da configuração de repositório e a limpeza do Dify Knowledge da empresa "${empresaNome}"?`;
+  }
+  els.deleteRepositorioModalBackdrop?.classList.remove("hidden");
+  els.cancelDeleteRepositorioBtn?.focus();
+}
+
+function closeDeleteRepositorioModal() {
+  els.deleteRepositorioModalBackdrop?.classList.add("hidden");
+  setModalError(els.deleteRepositorioModalErr, null);
+  state.deletingRepositorio = null;
+}
+
 async function openConfiguracaoModal() {
   if (!canManageConfiguracao()) {
     showBanner("err", "Apenas usuários SuperAdmin ou Admin podem criar configurações de instância.");
@@ -1253,6 +1416,10 @@ function switchTab(tab) {
     document.getElementById(`view-${name}`)?.classList.toggle("hidden", name !== tab);
   });
 
+  if (els.viewConfiguracaoRepositorio) {
+    els.viewConfiguracaoRepositorio.classList.toggle("hidden", tab !== "configuracao");
+  }
+
   if (tab === "usuarios") {
     loadUsuarios();
   } else if (tab === "empresas") {
@@ -1261,8 +1428,12 @@ function switchTab(tab) {
     (async () => {
       await refreshSessionEmpresa();
       renderConfiguracaoSummary(state.configuracaoAtual);
-      const latest = await carregarViewConfiguracao();
-      renderConfiguracaoSummary(latest);
+      renderRepositorioSummary(state.repositorioAtual);
+      const [latestCfg] = await Promise.all([
+        carregarViewConfiguracao(),
+        carregarViewRepositorio()
+      ]);
+      renderConfiguracaoSummary(latestCfg);
     })();
   } else if (tab === "overview") {
     carregarViewConfiguracao().then((latest) => renderOverviewStatus(latest));
@@ -1493,6 +1664,16 @@ function handleEscapeKeydown(ev) {
   if (isModalVisible(els.qrCodeModalBackdrop)) {
     ev.preventDefault();
     finishQrCodeModalFlow();
+    return;
+  }
+  if (isModalVisible(els.deleteRepositorioModalBackdrop)) {
+    ev.preventDefault();
+    closeDeleteRepositorioModal();
+    return;
+  }
+  if (isModalVisible(els.repositorioModalBackdrop)) {
+    ev.preventDefault();
+    closeRepositorioModal();
     return;
   }
   if (isModalVisible(els.deleteConfiguracaoModalBackdrop)) {
@@ -1849,6 +2030,95 @@ els.configuracaoForm?.addEventListener("submit", async (ev) => {
   }
 });
 
+// Configuração Repositório listeners
+els.newRepositorioBtn?.addEventListener("click", () => {
+  hideBanner();
+  openRepositorioModal();
+});
+
+els.cancelRepositorioBtn?.addEventListener("click", closeRepositorioModal);
+
+els.repositorioForm?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  hideBanner();
+  setModalError(els.repositorioModalErr, null);
+
+  if (!canManageConfiguracao()) {
+    setModalError(els.repositorioModalErr, "Acesso permitido apenas para SuperAdmin e Admin.");
+    return;
+  }
+
+  if (els.btnSalvarRepositorio) els.btnSalvarRepositorio.disabled = true;
+
+  const azureTenantId = (els.cfgAzureTenantId?.value || "").trim() || null;
+  const sharepointPath = (els.cfgSharepointPath?.value || "").trim() || null;
+
+  const payload = {
+    cd_azure_tenant_id: azureTenantId,
+    ds_sharepoint_path: sharepointPath,
+    cdAzureTenantId: azureTenantId,
+    dsSharepointPath: sharepointPath
+  };
+
+  try {
+    const rawResp = await apiFetch("/api/configuracao/repositorio", {
+      method: "PUT",
+      body: JSON.stringify(payload)
+    });
+
+    const saved = normalizeRepositorioPayload(rawResp) || {
+      cd_azure_tenant_id: azureTenantId || "",
+      ds_sharepoint_path: sharepointPath || "",
+      id_dify_knowledge: ""
+    };
+
+    state.repositorioAtual = saved;
+    renderRepositorioSummary(saved);
+    await carregarViewRepositorio();
+    await refreshSessionEmpresa();
+    closeRepositorioModal();
+    showBanner("ok", "Configuração de repositório salva com sucesso.");
+  } catch (err) {
+    setModalError(els.repositorioModalErr, err.message || "Falha ao salvar configuração de repositório.");
+  } finally {
+    if (els.btnSalvarRepositorio) els.btnSalvarRepositorio.disabled = false;
+  }
+});
+
+els.delRepositorioBtn?.addEventListener("click", () => {
+  hideBanner();
+  if (!canManageConfiguracao()) {
+    showBanner("err", "Apenas usuários SuperAdmin ou Admin podem excluir configurações de repositório.");
+    return;
+  }
+  openDeleteRepositorioModal();
+});
+
+els.cancelDeleteRepositorioBtn?.addEventListener("click", closeDeleteRepositorioModal);
+
+els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
+  if (!state.deletingRepositorio) return;
+  setModalError(els.deleteRepositorioModalErr, null);
+  if (els.confirmDeleteRepositorioBtn) els.confirmDeleteRepositorioBtn.disabled = true;
+  if (els.delRepositorioBtn) els.delRepositorioBtn.disabled = true;
+
+  try {
+    await apiFetch("/api/configuracao/repositorio", {
+      method: "DELETE"
+    });
+    closeDeleteRepositorioModal();
+    state.repositorioAtual = null;
+    renderRepositorioSummary(null);
+    await carregarViewRepositorio();
+    showBanner("ok", "Configuração de repositório removida com sucesso.");
+  } catch (err) {
+    setModalError(els.deleteRepositorioModalErr, err.message || "Falha ao excluir configuração de repositório.");
+  } finally {
+    if (els.confirmDeleteRepositorioBtn) els.confirmDeleteRepositorioBtn.disabled = false;
+    if (els.delRepositorioBtn) els.delRepositorioBtn.disabled = false;
+  }
+});
+
 // QR Code Modal listeners
 els.closeQrCodeModalBtn?.addEventListener("click", finishQrCodeModalFlow);
 els.skipConnectPhoneBtn?.addEventListener("click", async () => {
@@ -1887,6 +2157,7 @@ async function init() {
   state.session = session;
   renderSessionHeader();
   renderConfiguracaoSummary();
+  renderRepositorioSummary();
   loadWorldDdiCountries();
 
   try {
@@ -1901,8 +2172,11 @@ async function init() {
       renderSessionHeader();
       renderConfiguracaoSummary();
     }
-    const latest = await carregarViewConfiguracao();
-    renderConfiguracaoSummary(latest);
+    const [latestCfg] = await Promise.all([
+      carregarViewConfiguracao(),
+      carregarViewRepositorio()
+    ]);
+    renderConfiguracaoSummary(latestCfg);
   } catch (err) {
     showBanner("err", err.message);
   }

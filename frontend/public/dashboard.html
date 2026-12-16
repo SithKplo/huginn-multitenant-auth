@@ -183,7 +183,7 @@
         </div>
       </section>
 
-      <!-- Configuração -->
+      <!-- Configuração Comunicação -->
       <section class="panel hidden" id="view-configuracao">
         <div class="panel-header">
           <div>
@@ -217,7 +217,33 @@
               </svg>
             </button>
 
-            <button class="btn btn-danger" id="delConfiguracaoBtn" type="button" style="display: none;">Excluir Configuração</button>
+            <button
+              class="btn btn-danger btn-icon"
+              id="delConfiguracaoBtn"
+              type="button"
+              aria-label="Excluir configuração"
+              title="Excluir configuração"
+              style="display: none;"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+              </svg>
+            </button>
           </div>
         </div>
 
@@ -237,6 +263,65 @@
           <div class="info-card">
             <div class="k">Integração</div>
             <div class="v" id="cfgIntegracao">WHATSAPP-BAILEYS</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Configuração Repositório -->
+      <section class="panel hidden" id="view-configuracao-repositorio">
+        <div class="panel-header">
+          <div>
+            <h2>Configuração Repositório</h2>
+            <p>Gerencie os parâmetros de Azure Entra ID (Tenant), SharePoint e Dify Knowledge da empresa.</p>
+          </div>
+          <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
+            <button class="btn btn-primary" id="newRepositorioBtn" type="button">Novo Repositório</button>
+            <button
+              class="btn btn-danger btn-icon"
+              id="delRepositorioBtn"
+              type="button"
+              aria-label="Excluir repositório"
+              title="Excluir repositório"
+              style="display: none;"
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                width="16"
+                height="16"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="2"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                aria-hidden="true"
+              >
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
+                <path d="M10 11v6"></path>
+                <path d="M14 11v6"></path>
+                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+
+        <div class="info-grid" id="repositorioStatusGrid">
+          <div class="info-card">
+            <div class="k">Azure Tenant ID</div>
+            <div class="v" id="repoAzureTenantId">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">SharePoint Path</div>
+            <div class="v" id="repoSharepointPath">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Dify Knowledge ID</div>
+            <div class="v" id="repoDifyKnowledgeId">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Status Repositório</div>
+            <div class="v" id="repoStatusAtivo">Não configurado</div>
           </div>
         </div>
       </section>
@@ -459,6 +544,63 @@
     </form>
   </div>
 
+  <!-- Modal Novo Repositório -->
+  <div class="modal-backdrop hidden" id="repositorioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="repositorioModalTitle">
+    <form class="modal" id="repositorioForm">
+      <div class="modal-header">
+        <h3 id="repositorioModalTitle">Novo Repositório</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="repositorioModalErr"></div>
+
+      <label for="cfgAzureTenantId">Directory (tenant) ID (Azure Entra ID)</label>
+      <input
+        id="cfgAzureTenantId"
+        name="cdAzureTenantId"
+        type="text"
+        placeholder="00000000-0000-0000-0000-000000000000"
+      />
+
+      <label for="cfgSharepointPath">SharePoint Path</label>
+      <input
+        id="cfgSharepointPath"
+        name="dsSharepointPath"
+        type="text"
+        placeholder="/sites/sua-empresa/Documentos..."
+      />
+
+      <label class="checkbox-row">
+        <input id="cfgRepoAtivo" name="isAtivo" type="checkbox" checked />
+        <span>Repositório ativo</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelRepositorioBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="btnSalvarRepositorio" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal Confirmação Exclusão de Repositório -->
+  <div class="modal-backdrop hidden" id="deleteRepositorioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteRepositorioModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="deleteRepositorioModalTitle">Excluir Repositório</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="deleteRepositorioModalErr"></div>
+
+      <p class="subtitle" id="deleteRepositorioMessage">
+        Confirma a exclusão da configuração de repositório e a limpeza do Dify Knowledge desta empresa?
+      </p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancelDeleteRepositorioBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteRepositorioBtn">Excluir</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Confirmação Exclusão de Configuração -->
   <div class="modal-backdrop hidden" id="deleteConfiguracaoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteConfiguracaoModalTitle">
     <div class="modal">
@@ -507,7 +649,7 @@
         </div>
         <div class="modal-actions">
           <button class="btn btn-secondary" id="refreshQrCodeBtn" type="button">Atualizar QR Code</button>
-          <button class="btn btn-primary" id="doneQrCodeBtn" type="button">Fechar</button>
+          <button class="btn btn-primary" id="doneQrCodeBtn" type="button">Concluir</button>
         </div>
       </div>
     </div>

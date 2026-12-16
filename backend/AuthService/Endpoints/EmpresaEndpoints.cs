@@ -3,6 +3,7 @@ using System.Security.Claims;
 using AuthService.Data;
 using AuthService.Extensions;
 using AuthService.Models;
+using AuthService.Services;
 using Dapper;
 using Microsoft.AspNetCore.Mvc;
 
@@ -211,7 +212,7 @@ public static class EmpresaEndpoints
             Guid id,
             ClaimsPrincipal user,
             DbConnectionFactory db,
-            [FromServices] IHttpClientFactory httpClientFactory,
+            [FromServices] EvolutionService evolutionService,
             CancellationToken ct) =>
         {
             if (user.TryGetEmpresaId(out var currentEmpresaId) && currentEmpresaId == id)
@@ -224,9 +225,8 @@ public static class EmpresaEndpoints
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            var configResultado = await ConfiguracaoEndpoints.ExcluirInstanciaEConfiguracaoAsync(
+            var configResultado = await evolutionService.ExcluirInstanciaEConfiguracaoAsync(
                 conn,
-                httpClientFactory,
                 id,
                 ct);
 

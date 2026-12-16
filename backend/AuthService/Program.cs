@@ -3,6 +3,7 @@ using System.Text;
 using AuthService.Data;
 using AuthService.Endpoints;
 using AuthService.Extensions;
+using AuthService.Services;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi.Models;
@@ -31,6 +32,8 @@ if (string.IsNullOrWhiteSpace(jwtKey))
 var jwtIssuer = builder.Configuration["Jwt:Issuer"] ?? "huginn-auth-service";
 
 builder.Services.AddSingleton<DbConnectionFactory>();
+builder.Services.AddScoped<EvolutionService>();
+builder.Services.AddScoped<DifyKnowledgeService>();
 
 builder.Services
     .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -126,6 +129,6 @@ app.MapAuthEndpoints(app.Environment.IsDevelopment(), jwtKey, jwtIssuer);
 app.MapEmpresaEndpoints();
 app.MapUsuarioEndpoints();
 app.MapConfiguracaoEndpoints();
-
+app.MapEvolutionEndpoints();
 
 app.Run("http://0.0.0.0:5080");

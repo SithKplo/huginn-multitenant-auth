@@ -136,6 +136,7 @@
                 <th>Nome</th>
                 <th>Empresa</th>
                 <th>E-mail</th>
+                <th>Telefone</th>
                 <th>Perfil</th>
                 <th>Status</th>
                 <th>Ações</th>
@@ -260,6 +261,65 @@
       <label for="uEmail">E-mail</label>
       <input id="uEmail" name="dsEmailUsuario" type="email" required />
 
+      <label for="uDdiTrigger">Telefone Celular (DDI / DDD / Número)</label>
+      <div class="phone-group" id="uPhoneGroup">
+        <div class="ddi-picker" id="uDdiPicker">
+          <input id="uDdi" name="nmDdi" type="hidden" value="+55" />
+          <button
+            type="button"
+            class="ddi-trigger"
+            id="uDdiTrigger"
+            aria-haspopup="listbox"
+            aria-expanded="false"
+            aria-label="Selecionar DDI do país"
+          >
+            <img
+              id="uDdiFlagImg"
+              class="ddi-flag-img"
+              src="https://flagcdn.com/w20/br.png"
+              alt="Bandeira de Brasil"
+              width="20"
+              height="15"
+            />
+            <span id="uDdiCodeText" class="ddi-code-text">+55</span>
+            <span class="ddi-caret" aria-hidden="true">▾</span>
+          </button>
+
+          <div class="ddi-dropdown hidden" id="uDdiDropdown" role="listbox" aria-label="Lista de DDI dos países">
+            <div class="ddi-search-wrap">
+              <input
+                type="search"
+                id="uDdiSearch"
+                class="ddi-search-input"
+                placeholder="Buscar país ou DDI (ex: Brasil, +55, Portugal)..."
+                autocomplete="off"
+              />
+            </div>
+            <div class="ddi-options-list" id="uDdiOptionsList"></div>
+          </div>
+        </div>
+
+        <input
+          id="uDdd"
+          name="nmDdd"
+          type="text"
+          inputmode="numeric"
+          maxlength="5"
+          placeholder="DDD"
+          aria-label="DDD"
+        />
+
+        <input
+          id="uTelefoneMovel"
+          name="nmTelefoneMovel"
+          type="tel"
+          inputmode="numeric"
+          maxlength="16"
+          placeholder="99999-9999"
+          aria-label="Número do telefone celular"
+        />
+      </div>
+
       <label for="uSenha">Senha</label>
       <input id="uSenha" name="dsPasswordUsuario" type="password" autocomplete="new-password" />
       <span class="hint" id="uSenhaHint">Obrigatória no cadastro (hash BCrypt gerado no servidor).</span>
@@ -366,7 +426,7 @@
 
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" id="cancelDeleteEmpresaBtn">Cancelar</button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteEmpresaBtn" type="button">Excluir</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteEmpresaBtn">Excluir</button>
       </div>
     </div>
   </div>
@@ -414,7 +474,7 @@
 
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" id="cancelDeleteConfiguracaoBtn">Cancelar</button>
-        <button type="button" class="btn btn-danger" id="confirmDeleteConfiguracaoBtn" type="button">Excluir</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteConfiguracaoBtn">Excluir</button>
       </div>
     </div>
   </div>
@@ -447,7 +507,7 @@
         </div>
         <div class="modal-actions">
           <button class="btn btn-secondary" id="refreshQrCodeBtn" type="button">Atualizar QR Code</button>
-          <button class="btn btn-primary" id="doneQrCodeBtn" type="button">Concluir</button>
+          <button class="btn btn-primary" id="doneQrCodeBtn" type="button">Fechar</button>
         </div>
       </div>
     </div>

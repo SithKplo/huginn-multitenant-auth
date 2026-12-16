@@ -17,6 +17,9 @@ public sealed record EmpresaUpsertRequest(
 public sealed record UsuarioCreateRequest(
     [property: JsonPropertyName("nmUsuario")] string? NmUsuario,
     [property: JsonPropertyName("dsEmailUsuario")] string? DsEmailUsuario,
+    [property: JsonPropertyName("nrDdiUsuario")] string? NrDdiUsuario,
+    [property: JsonPropertyName("nrDddUsuario")] string? NrDddUsuario,
+    [property: JsonPropertyName("nrTelefoneMovelUsuario")] string? NrTelefoneMovelUsuario,
     [property: JsonPropertyName("dsPasswordUsuario")] string? DsPasswordUsuario,
     [property: JsonPropertyName("dsRoleUsuario")] string? DsRoleUsuario,
     [property: JsonPropertyName("isActiveUsuario")] bool IsActiveUsuario = true,
@@ -24,11 +27,14 @@ public sealed record UsuarioCreateRequest(
 );
 
 public sealed record UsuarioUpdateRequest(
-    string? NmUsuario,
-    string? DsEmailUsuario,
-    string? DsPasswordUsuario,
-    string? DsRoleUsuario,
-    bool IsActiveUsuario = true
+    [property: JsonPropertyName("nmUsuario")] string? NmUsuario,
+    [property: JsonPropertyName("dsEmailUsuario")] string? DsEmailUsuario,
+    [property: JsonPropertyName("nrDdiUsuario")] string? NrDdiUsuario,
+    [property: JsonPropertyName("nrDddUsuario")] string? NrDddUsuario,
+    [property: JsonPropertyName("nrTelefoneMovelUsuario")] string? NrTelefoneMovelUsuario,
+    [property: JsonPropertyName("dsPasswordUsuario")] string? DsPasswordUsuario,
+    [property: JsonPropertyName("dsRoleUsuario")] string? DsRoleUsuario,
+    [property: JsonPropertyName("isActiveUsuario")] bool IsActiveUsuario = true
 );
 
 public sealed record UsuarioAuthRow(
@@ -39,6 +45,9 @@ public sealed record UsuarioAuthRow(
     string NmCnpjEmpresa,
     string NmUsuario,
     string DsEmailUsuario,
+    string? NrDdiUsuario,
+    string? NrDddUsuario,
+    string? NrTelefoneMovelUsuario,
     string DsPasswordUsuario,
     string DsRoleUsuario,
     string? DsRepositorioArquivos = null
@@ -59,6 +68,9 @@ public sealed record UsuarioResponse(
     [property: JsonPropertyName("nm_apelido_empresa")] string NmApelidoEmpresa,
     [property: JsonPropertyName("nm_usuario")] string NmUsuario,
     [property: JsonPropertyName("ds_email_usuario")] string DsEmailUsuario,
+    [property: JsonPropertyName("nr_ddi_usuario")] string NrDdiUsuario,
+    [property: JsonPropertyName("nr_ddd_usuario")] string NrDddUsuario,
+    [property: JsonPropertyName("nr_telefone_movel_usuario")] string NrTelefoneMovelUsuario,
     [property: JsonPropertyName("ds_role_usuario")] string DsRoleUsuario,
     [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario
 );

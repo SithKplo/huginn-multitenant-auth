@@ -10,10 +10,13 @@ using Microsoft.IdentityModel.Tokens;
 
 namespace AuthService.Endpoints;
 
+/// <summary>
+/// Endpoints de autenticação e consulta da sessão atual (/api/auth/login, /api/auth/me e /api/auth/dev-hash).
+/// </summary>
 public static class AuthEndpoints
 {
     /// <summary>
-    /// Registra os endpoints de autenticação (/api/auth/login, /api/auth/me e /api/auth/dev-hash em ambiente de desenvolvimento).
+    /// Registra as rotas de autenticação e sessão do serviço.
     /// </summary>
     public static IEndpointRouteBuilder MapAuthEndpoints(
         this IEndpointRouteBuilder app,
@@ -38,7 +41,7 @@ public static class AuthEndpoints
             .Produces(StatusCodes.Status400BadRequest);
         }
 
-        // Autentica usuário ativo em empresa ativa, verifica senha BCrypt e emite token JWT.
+        // Autentica usuário ativo em empresa ativa, valida senha com BCrypt e emite o token JWT.
         app.MapPost("/api/auth/login", async (
             [FromBody] LoginRequest req,
             DbConnectionFactory db,
@@ -51,16 +54,19 @@ public static class AuthEndpoints
 
             const string sql = """
                 SELECT
-                    u.id_usuario AS IdUsuario,
-                    u.id_empresa AS IdEmpresa,
-                    e.nm_empresa AS NmEmpresa,
-                    e.nm_apelido_empresa AS NmApelidoEmpresa,
-                    COALESCE(e.nm_cnpj_empresa, '') AS NmCnpjEmpresa,
-                    u.nm_usuario AS NmUsuario,
-                    u.ds_email_usuario AS DsEmailUsuario,
-                    u.ds_password_usuario AS DsPasswordUsuario,
-                    u.ds_role_usuario AS DsRoleUsuario,
-                    e.ds_repositorio_arquivos AS DsRepositorioArquivos
+                    u.id_usuario                      AS IdUsuario,
+                    u.id_empresa                      AS IdEmpresa,
+                    e.nm_empresa                      AS NmEmpresa,
+                    e.nm_apelido_empresa              AS NmApelidoEmpresa,
+                    COALESCE(e.nm_cnpj_empresa, '')   AS NmCnpjEmpresa,
+                    u.nm_usuario                      AS NmUsuario,
+                    u.ds_email_usuario                AS DsEmailUsuario,
+                    COALESCE(u.nr_ddi_usuario, '')    AS NrDdiUsuario,
+                    COALESCE(u.nr_ddd_usuario, '')    AS NrDddUsuario,
+                    COALESCE(u.nr_telefone_movel_usuario, '') AS NrTelefoneMovelUsuario,
+                    u.ds_password_usuario             AS DsPasswordUsuario,
+                    u.ds_role_usuario                 AS DsRoleUsuario,
+                    e.ds_repositorio_arquivos         AS DsRepositorioArquivos
                 FROM tb_usuarios u
                 INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
                 WHERE LOWER(u.ds_email_usuario) = LOWER(@DsEmailUsuario)
@@ -81,6 +87,7 @@ public static class AuthEndpoints
                 return Results.Unauthorized();
             }
 
+            // Claims essenciais para autenticação, identificação do tenant e autorização por role.
             var claims = new[]
             {
                 new Claim(JwtRegisteredClaimNames.Sub, row.IdUsuario.ToString()),
@@ -121,6 +128,9 @@ public static class AuthEndpoints
                     id_usuario = row.IdUsuario,
                     nm_usuario = row.NmUsuario,
                     ds_email_usuario = row.DsEmailUsuario,
+                    nr_ddi_usuario = row.NrDdiUsuario,
+                    nr_ddd_usuario = row.NrDddUsuario,
+                    nr_telefone_movel_usuario = row.NrTelefoneMovelUsuario,
                     ds_role_usuario = row.DsRoleUsuario
                 }
             });
@@ -143,16 +153,19 @@ public static class AuthEndpoints
 
             const string sql = """
                 SELECT
-                    u.id_usuario AS IdUsuario,
-                    u.id_empresa AS IdEmpresa,
-                    e.nm_empresa AS NmEmpresa,
-                    e.nm_apelido_empresa AS NmApelidoEmpresa,
-                    COALESCE(e.nm_cnpj_empresa, '') AS NmCnpjEmpresa,
-                    u.nm_usuario AS NmUsuario,
-                    u.ds_email_usuario AS DsEmailUsuario,
-                    '' AS DsPasswordUsuario,
-                    u.ds_role_usuario AS DsRoleUsuario,
-                    e.ds_repositorio_arquivos AS DsRepositorioArquivos
+                    u.id_usuario                      AS IdUsuario,
+                    u.id_empresa                      AS IdEmpresa,
+                    e.nm_empresa                      AS NmEmpresa,
+                    e.nm_apelido_empresa              AS NmApelidoEmpresa,
+                    COALESCE(e.nm_cnpj_empresa, '')   AS NmCnpjEmpresa,
+                    u.nm_usuario                      AS NmUsuario,
+                    u.ds_email_usuario                AS DsEmailUsuario,
+                    COALESCE(u.nr_ddi_usuario, '')    AS NrDdiUsuario,
+                    COALESCE(u.nr_ddd_usuario, '')    AS NrDddUsuario,
+                    COALESCE(u.nr_telefone_movel_usuario, '') AS NrTelefoneMovelUsuario,
+                    ''                                AS DsPasswordUsuario,
+                    u.ds_role_usuario                 AS DsRoleUsuario,
+                    e.ds_repositorio_arquivos         AS DsRepositorioArquivos
                 FROM tb_usuarios u
                 INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
                 WHERE u.id_usuario = @IdUsuario
@@ -186,6 +199,9 @@ public static class AuthEndpoints
                     id_usuario = row.IdUsuario,
                     nm_usuario = row.NmUsuario,
                     ds_email_usuario = row.DsEmailUsuario,
+                    nr_ddi_usuario = row.NrDdiUsuario,
+                    nr_ddd_usuario = row.NrDddUsuario,
+                    nr_telefone_movel_usuario = row.NrTelefoneMovelUsuario,
                     ds_role_usuario = row.DsRoleUsuario
                 }
             });

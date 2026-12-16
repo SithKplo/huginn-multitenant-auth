@@ -155,6 +155,7 @@ label {
 
 input[type="text"],
 input[type="email"],
+input[type="tel"],
 input[type="password"],
 input[type="search"],
 select {
@@ -178,6 +179,133 @@ input:focus,
 select:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
+}
+
+/* Telefone com bandeira (flagcdn.com) + DDI + DDD + Número */
+.phone-group {
+  display: grid;
+  grid-template-columns: 118px 82px minmax(0, 1fr);
+  gap: 8px;
+  align-items: stretch;
+  margin-bottom: 14px;
+}
+
+.phone-group input[type="tel"],
+.phone-group input[type="text"] {
+  margin-bottom: 0;
+  min-width: 0;
+}
+
+.ddi-picker {
+  position: relative;
+}
+
+.ddi-trigger {
+  width: 100%;
+  height: 100%;
+  min-height: 40px;
+  padding: 0 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.ddi-trigger:focus {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
+}
+
+.ddi-flag-img {
+  width: 20px;
+  height: 15px;
+  object-fit: cover;
+  border-radius: 2px;
+  flex-shrink: 0;
+  box-shadow: 0 0 0 1px rgba(15, 20, 25, 0.14);
+}
+
+.ddi-code-text {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.ddi-caret {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+}
+
+.ddi-dropdown {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 310px;
+  max-width: calc(100vw - 48px);
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 90;
+  overflow: hidden;
+}
+
+.ddi-search-wrap {
+  padding: 8px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.ddi-search-input {
+  width: 100%;
+  padding: 7px 10px;
+  margin-bottom: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 6px;
+  font-size: 0.85rem;
+}
+
+.ddi-options-list {
+  max-height: 230px;
+  overflow-y: auto;
+}
+
+.ddi-option {
+  width: 100%;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 0.86rem;
+  color: var(--text);
+  cursor: pointer;
+}
+
+.ddi-option:hover,
+.ddi-option.is-selected {
+  background: var(--primary-soft);
+}
+
+.ddi-option-code {
+  font-weight: 600;
+  min-width: 48px;
+}
+
+.ddi-option-country {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .btn {
@@ -849,6 +977,10 @@ code {
 
   .card {
     padding: 26px 22px;
+  }
+
+  .phone-group {
+    grid-template-columns: 112px 72px minmax(0, 1fr);
   }
 }
 

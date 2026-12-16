@@ -63,6 +63,16 @@ const els = {
   uNome: document.getElementById("uNome"),
   uEmpresa: document.getElementById("uEmpresa"),
   uEmail: document.getElementById("uEmail"),
+  uDdi: document.getElementById("uDdi"),
+  uDdiPicker: document.getElementById("uDdiPicker"),
+  uDdiTrigger: document.getElementById("uDdiTrigger"),
+  uDdiFlagImg: document.getElementById("uDdiFlagImg"),
+  uDdiCodeText: document.getElementById("uDdiCodeText"),
+  uDdiDropdown: document.getElementById("uDdiDropdown"),
+  uDdiSearch: document.getElementById("uDdiSearch"),
+  uDdiOptionsList: document.getElementById("uDdiOptionsList"),
+  uDdd: document.getElementById("uDdd"),
+  uTelefoneMovel: document.getElementById("uTelefoneMovel"),
   uSenha: document.getElementById("uSenha"),
   uSenhaHint: document.getElementById("uSenhaHint"),
   uRole: document.getElementById("uRole"),
@@ -240,6 +250,298 @@ function isValidCnpj(value) {
 
   const digit2 = calcDigit(digits.slice(0, 13), weights2);
   return digit2 === Number(digits[13]);
+}
+
+// DDI + Bandeiras (restcountries.com + flagcdn.com)
+const FALLBACK_DDI_COUNTRIES = [
+  { code: "+55", iso2: "br", country: "Brasil" },
+  { code: "+1", iso2: "us", country: "Estados Unidos" },
+  { code: "+1", iso2: "ca", country: "Canadá" },
+  { code: "+351", iso2: "pt", country: "Portugal" },
+  { code: "+54", iso2: "ar", country: "Argentina" },
+  { code: "+598", iso2: "uy", country: "Uruguai" },
+  { code: "+595", iso2: "py", country: "Paraguai" },
+  { code: "+56", iso2: "cl", country: "Chile" },
+  { code: "+57", iso2: "co", country: "Colômbia" },
+  { code: "+51", iso2: "pe", country: "Peru" },
+  { code: "+591", iso2: "bo", country: "Bolívia" },
+  { code: "+593", iso2: "ec", country: "Equador" },
+  { code: "+58", iso2: "ve", country: "Venezuela" },
+  { code: "+52", iso2: "mx", country: "México" },
+  { code: "+34", iso2: "es", country: "Espanha" },
+  { code: "+33", iso2: "fr", country: "França" },
+  { code: "+39", iso2: "it", country: "Itália" },
+  { code: "+49", iso2: "de", country: "Alemanha" },
+  { code: "+44", iso2: "gb", country: "Reino Unido" },
+  { code: "+41", iso2: "ch", country: "Suíça" },
+  { code: "+31", iso2: "nl", country: "Países Baixos" },
+  { code: "+32", iso2: "be", country: "Bélgica" },
+  { code: "+353", iso2: "ie", country: "Irlanda" },
+  { code: "+81", iso2: "jp", country: "Japão" },
+  { code: "+82", iso2: "kr", country: "Coreia do Sul" },
+  { code: "+86", iso2: "cn", country: "China" },
+  { code: "+61", iso2: "au", country: "Austrália" },
+  { code: "+244", iso2: "ao", country: "Angola" },
+  { code: "+258", iso2: "mz", country: "Moçambique" }
+];
+
+let ddiCountriesCache = null;
+let ddiFetchPromise = null;
+let currentSelectedDdi = "+55";
+let currentSelectedIso2 = "br";
+
+function buildFlagCdnUrl(iso2, width = 20) {
+  const cleanIso = String(iso2 || "").trim().toLowerCase();
+  if (!/^[a-z]{2}$/.test(cleanIso)) {
+    return "https://flagcdn.com/w20/un.png";
+  }
+  return `https://flagcdn.com/w${width}/${cleanIso}.png`;
+}
+
+function normalizeDialCode(rawCode) {
+  const digits = String(rawCode || "").replace(/[^\d+]/g, "").trim();
+  if (!digits) return "";
+  return digits.startsWith("+") ? digits : `+${digits}`;
+}
+
+async function loadWorldDdiCountries() {
+  if (Array.isArray(ddiCountriesCache) && ddiCountriesCache.length > 0) {
+    return ddiCountriesCache;
+  }
+  if (ddiFetchPromise) {
+    return ddiFetchPromise;
+  }
+
+  ddiFetchPromise = (async () => {
+    try {
+      const resp = await fetch("https://restcountries.com/v3.1/all?fields=name,translations,idd,cca2", {
+        cache: "force-cache"
+      });
+      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+
+      const data = await resp.json();
+      const parsed = [];
+      const seen = new Set();
+
+      for (const item of Array.isArray(data) ? data : []) {
+        const iso2 = String(item?.cca2 || "").trim().toLowerCase();
+        const root = String(item?.idd?.root || "").trim();
+        const suffixes = Array.isArray(item?.idd?.suffixes) ? item.idd.suffixes : [];
+
+        const countryName =
+          item?.translations?.por?.common ||
+          item?.translations?.por?.official ||
+          item?.name?.common ||
+          "";
+
+        if (!iso2 || !root || !countryName) continue;
+
+        const codes =
+          suffixes.length === 1 && String(suffixes[0] || "").trim()
+            ? [`${root}${String(suffixes[0]).trim()}`]
+            : [root];
+
+        for (const rawDial of codes) {
+          const code = normalizeDialCode(rawDial);
+          if (!code || code === "+") continue;
+
+          const dedupeKey = `${code}|${iso2}|${countryName}`;
+          if (seen.has(dedupeKey)) continue;
+          seen.add(dedupeKey);
+
+          parsed.push({
+            code,
+            iso2,
+            country: countryName
+          });
+        }
+      }
+
+      parsed.sort((a, b) => {
+        if (a.iso2 === "br") return -1;
+        if (b.iso2 === "br") return 1;
+        if (a.iso2 === "pt") return -1;
+        if (b.iso2 === "pt") return 1;
+        if (a.iso2 === "us") return -1;
+        if (b.iso2 === "us") return 1;
+        return a.country.localeCompare(b.country, "pt-BR");
+      });
+
+      if (parsed.length > 0) {
+        ddiCountriesCache = parsed;
+        return ddiCountriesCache;
+      }
+    } catch (err) {
+      console.warn("Falha ao carregar países na restcountries.com; usando fallback local:", err);
+    } finally {
+      ddiFetchPromise = null;
+    }
+
+    ddiCountriesCache = FALLBACK_DDI_COUNTRIES;
+    return ddiCountriesCache;
+  })();
+
+  return ddiFetchPromise;
+}
+
+function setDdiDropdownOpen(isOpen) {
+  if (!els.uDdiDropdown || !els.uDdiTrigger) return;
+  els.uDdiDropdown.classList.toggle("hidden", !isOpen);
+  els.uDdiTrigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+  if (isOpen) {
+    renderDdiOptionsList(els.uDdiSearch?.value || "");
+    els.uDdiSearch?.focus();
+  }
+}
+
+function applySelectedDdi(code, iso2 = "") {
+  const normalizedCode = normalizeDialCode(code) || "+55";
+  const countries =
+    Array.isArray(ddiCountriesCache) && ddiCountriesCache.length > 0
+      ? ddiCountriesCache
+      : FALLBACK_DDI_COUNTRIES;
+
+  const matched =
+    (iso2 && countries.find((c) => c.code === normalizedCode && c.iso2 === iso2.toLowerCase())) ||
+    countries.find((c) => c.code === normalizedCode) ||
+    { code: normalizedCode, iso2: "un", country: normalizedCode };
+
+  currentSelectedDdi = matched.code;
+  currentSelectedIso2 = matched.iso2;
+
+  if (els.uDdi) els.uDdi.value = matched.code;
+  if (els.uDdiCodeText) els.uDdiCodeText.textContent = matched.code;
+  if (els.uDdiFlagImg) {
+    els.uDdiFlagImg.src = buildFlagCdnUrl(matched.iso2, 20);
+    els.uDdiFlagImg.alt = `Bandeira de ${matched.country}`;
+    els.uDdiFlagImg.onerror = () => {
+      els.uDdiFlagImg.onerror = null;
+      els.uDdiFlagImg.src = "https://flagcdn.com/w20/un.png";
+    };
+  }
+}
+
+function renderDdiOptionsList(filterText = "") {
+  if (!els.uDdiOptionsList) return;
+  const countries =
+    Array.isArray(ddiCountriesCache) && ddiCountriesCache.length > 0
+      ? ddiCountriesCache
+      : FALLBACK_DDI_COUNTRIES;
+
+  const q = String(filterText || "").trim().toLowerCase();
+  const qDigits = q.replace(/\D/g, "");
+
+  const filtered = countries.filter((item) => {
+    if (!q) return true;
+    const countryMatch = item.country.toLowerCase().includes(q);
+    const codeMatch = item.code.toLowerCase().includes(q);
+    const digitsMatch = qDigits ? item.code.replace(/\D/g, "").includes(qDigits) : false;
+    return countryMatch || codeMatch || digitsMatch;
+  });
+
+  els.uDdiOptionsList.replaceChildren();
+
+  if (filtered.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "ddi-option";
+    empty.textContent = "Nenhum país encontrado.";
+    els.uDdiOptionsList.appendChild(empty);
+    return;
+  }
+
+  filtered.forEach((item) => {
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "ddi-option";
+    if (item.code === currentSelectedDdi && item.iso2 === currentSelectedIso2) {
+      btn.classList.add("is-selected");
+    }
+
+    const img = document.createElement("img");
+    img.className = "ddi-flag-img";
+    img.src = buildFlagCdnUrl(item.iso2, 20);
+    img.alt = `Bandeira de ${item.country}`;
+    img.width = 20;
+    img.height = 15;
+    img.loading = "lazy";
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = "https://flagcdn.com/w20/un.png";
+    };
+
+    const codeSpan = document.createElement("span");
+    codeSpan.className = "ddi-option-code";
+    codeSpan.textContent = item.code;
+
+    const countrySpan = document.createElement("span");
+    countrySpan.className = "ddi-option-country";
+    countrySpan.textContent = item.country;
+
+    btn.appendChild(img);
+    btn.appendChild(codeSpan);
+    btn.appendChild(countrySpan);
+
+    btn.addEventListener("click", () => {
+      applySelectedDdi(item.code, item.iso2);
+      setDdiDropdownOpen(false);
+      els.uDdd?.focus();
+    });
+
+    els.uDdiOptionsList.appendChild(btn);
+  });
+}
+
+async function initDdiPicker(selectedDdi = "+55") {
+  if (els.uDdiSearch) els.uDdiSearch.value = "";
+  applySelectedDdi(selectedDdi);
+  await loadWorldDdiCountries();
+  applySelectedDdi(selectedDdi);
+  renderDdiOptionsList("");
+}
+
+function createUsuarioTelefoneCell(usuario) {
+  const ddi = normalizeDialCode(usuario?.nr_ddi ?? usuario?.nrDdi ?? "");
+  const ddd = String(usuario?.nr_ddd ?? usuario?.nrDdd ?? "").replace(/\D/g, "").trim();
+  const numero = String(usuario?.nr_telefone_movel ?? usuario?.nrTelefoneMovel ?? "").trim();
+
+  const td = document.createElement("td");
+  if (!ddi && !ddd && !numero) {
+    td.textContent = "-";
+    return td;
+  }
+
+  const countries =
+    Array.isArray(ddiCountriesCache) && ddiCountriesCache.length > 0
+      ? ddiCountriesCache
+      : FALLBACK_DDI_COUNTRIES;
+  const matched = countries.find((c) => c.code === ddi);
+
+  const wrap = document.createElement("span");
+  wrap.style.display = "inline-flex";
+  wrap.style.alignItems = "center";
+  wrap.style.gap = "6px";
+
+  if (matched?.iso2) {
+    const img = document.createElement("img");
+    img.className = "ddi-flag-img";
+    img.src = buildFlagCdnUrl(matched.iso2, 20);
+    img.alt = `Bandeira de ${matched.country}`;
+    img.width = 20;
+    img.height = 15;
+    img.onerror = () => {
+      img.onerror = null;
+      img.src = "https://flagcdn.com/w20/un.png";
+    };
+    wrap.appendChild(img);
+  }
+
+  const texto = [ddi, ddd ? `(${ddd})` : "", numero].filter(Boolean).join(" ").trim();
+  const txtSpan = document.createElement("span");
+  txtSpan.textContent = texto || "-";
+  wrap.appendChild(txtSpan);
+
+  td.appendChild(wrap);
+  return td;
 }
 
 function sanitizeApelido(value) {
@@ -793,7 +1095,7 @@ function renderUsuariosTable() {
 
   els.usuariosTbody.replaceChildren();
   if (filtered.length === 0) {
-    els.usuariosTbody.appendChild(createEmptyRow(6, "Nenhum usuário encontrado."));
+    els.usuariosTbody.appendChild(createEmptyRow(7, "Nenhum usuário encontrado."));
     return;
   }
 
@@ -802,6 +1104,7 @@ function renderUsuariosTable() {
     tr.appendChild(createTextCell(u.nm_usuario || "-"));
     tr.appendChild(createTextCell(u.nm_apelido_empresa || "-"));
     tr.appendChild(createTextCell(u.ds_email_usuario || "-"));
+    tr.appendChild(createUsuarioTelefoneCell(u));
 
     const roleTd = document.createElement("td");
     const roleSpan = document.createElement("span");
@@ -1055,12 +1358,21 @@ async function populateUsuarioEmpresaSelect(selectedApelido = "") {
 async function openUsuarioModal(usuario = null) {
   state.editingUsuarioId = usuario ? usuario.id_usuario : null;
   setModalError(els.usuarioModalErr, null);
+  setDdiDropdownOpen(false);
 
   if (els.usuarioModalTitle) {
     els.usuarioModalTitle.textContent = usuario ? "Editar Usuário" : "Novo Usuário";
   }
   if (els.uNome) els.uNome.value = usuario ? usuario.nm_usuario : "";
   if (els.uEmail) els.uEmail.value = usuario ? usuario.ds_email_usuario : "";
+
+  const ddiInicial = usuario ? (usuario.nr_ddi ?? usuario.nrDdi ?? "+55") : "+55";
+  await initDdiPicker(ddiInicial);
+
+  if (els.uDdd) els.uDdd.value = usuario ? (usuario.nr_ddd ?? usuario.nrDdd ?? "") : "";
+  if (els.uTelefoneMovel) {
+    els.uTelefoneMovel.value = usuario ? (usuario.nr_telefone_movel ?? usuario.nrTelefoneMovel ?? "") : "";
+  }
   if (els.uSenha) {
     els.uSenha.value = "";
     els.uSenha.required = !usuario;
@@ -1082,6 +1394,7 @@ async function openUsuarioModal(usuario = null) {
 }
 
 function closeUsuarioModal() {
+  setDdiDropdownOpen(false);
   els.usuarioModalBackdrop?.classList.add("hidden");
   state.editingUsuarioId = null;
 }
@@ -1171,6 +1484,12 @@ function closeDeleteConfiguracaoModal() {
 function handleEscapeKeydown(ev) {
   if (ev.key !== "Escape") return;
 
+  if (els.uDdiDropdown && !els.uDdiDropdown.classList.contains("hidden")) {
+    ev.preventDefault();
+    setDdiDropdownOpen(false);
+    els.uDdiTrigger?.focus();
+    return;
+  }
   if (isModalVisible(els.qrCodeModalBackdrop)) {
     ev.preventDefault();
     finishQrCodeModalFlow();
@@ -1210,6 +1529,25 @@ function handleEscapeKeydown(ev) {
 // Event Listeners
 document.addEventListener("keydown", handleEscapeKeydown);
 
+els.uDdiTrigger?.addEventListener("click", async () => {
+  const willOpen = els.uDdiDropdown?.classList.contains("hidden");
+  if (willOpen) {
+    await loadWorldDdiCountries();
+  }
+  setDdiDropdownOpen(Boolean(willOpen));
+});
+
+els.uDdiSearch?.addEventListener("input", (ev) => {
+  renderDdiOptionsList(ev.target.value);
+});
+
+document.addEventListener("click", (ev) => {
+  if (!els.uDdiPicker || els.uDdiDropdown?.classList.contains("hidden")) return;
+  if (!els.uDdiPicker.contains(ev.target)) {
+    setDdiDropdownOpen(false);
+  }
+});
+
 els.logoutBtn?.addEventListener("click", () => {
   clearSession();
   window.location.replace("/index.html");
@@ -1242,9 +1580,6 @@ els.newUsuarioBtn?.addEventListener("click", () => {
 
 els.closeUsuarioModalBtn?.addEventListener("click", closeUsuarioModal);
 els.cancelUsuarioBtn?.addEventListener("click", closeUsuarioModal);
-els.usuarioModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.usuarioModalBackdrop) closeUsuarioModal();
-});
 
 els.usuarioForm?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -1252,6 +1587,10 @@ els.usuarioForm?.addEventListener("submit", async (ev) => {
   if (els.saveUsuarioBtn) els.saveUsuarioBtn.disabled = true;
 
   const isEditing = Boolean(state.editingUsuarioId);
+  const nrDdiValue = normalizeDialCode(els.uDdi?.value || "") || null;
+  const nrDddValue = (els.uDdd?.value || "").replace(/\D/g, "").trim() || null;
+  const nrTelefoneMovelValue = (els.uTelefoneMovel?.value || "").trim() || null;
+
   const payload = {
     nm_usuario: els.uNome?.value.trim(),
     nm_apelido_empresa: els.uEmpresa?.value,
@@ -1261,6 +1600,9 @@ els.usuarioForm?.addEventListener("submit", async (ev) => {
     nmUsuario: els.uNome?.value.trim(),
     nmApelidoEmpresa: els.uEmpresa?.value,
     dsEmailUsuario: els.uEmail?.value.trim(),
+    nrDdi: nrDdiValue,
+    nrDdd: nrDddValue,
+    nrTelefoneMovel: nrTelefoneMovelValue,
     dsRoleUsuario: els.uRole?.value,
     isActiveUsuario: Boolean(els.uAtivo?.checked)
   };
@@ -1295,9 +1637,6 @@ els.usuarioForm?.addEventListener("submit", async (ev) => {
 
 els.closeDeleteUsuarioModalBtn?.addEventListener("click", closeDeleteUsuarioModal);
 els.cancelDeleteUsuarioBtn?.addEventListener("click", closeDeleteUsuarioModal);
-els.deleteUsuarioModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.deleteUsuarioModalBackdrop) closeDeleteUsuarioModal();
-});
 
 els.confirmDeleteUsuarioBtn?.addEventListener("click", async () => {
   if (!state.deletingUsuario) return;
@@ -1326,9 +1665,6 @@ els.newEmpresaBtn?.addEventListener("click", () => {
 
 els.closeEmpresaModalBtn?.addEventListener("click", closeEmpresaModal);
 els.cancelEmpresaBtn?.addEventListener("click", closeEmpresaModal);
-els.empresaModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.empresaModalBackdrop) closeEmpresaModal();
-});
 
 els.empresaForm?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -1340,7 +1676,7 @@ els.empresaForm?.addEventListener("submit", async (ev) => {
     return;
   }
 
-const apelidoLimpo = sanitizeApelido(els.eApelido?.value);
+  const apelidoLimpo = sanitizeApelido(els.eApelido?.value);
   if (!apelidoLimpo) {
     setModalError(
       els.empresaModalErr,
@@ -1393,9 +1729,6 @@ const apelidoLimpo = sanitizeApelido(els.eApelido?.value);
 
 els.closeDeleteEmpresaModalBtn?.addEventListener("click", closeDeleteEmpresaModal);
 els.cancelDeleteEmpresaBtn?.addEventListener("click", closeDeleteEmpresaModal);
-els.deleteEmpresaModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.deleteEmpresaModalBackdrop) closeDeleteEmpresaModal();
-});
 
 els.confirmDeleteEmpresaBtn?.addEventListener("click", async () => {
   if (!state.deletingEmpresa) return;
@@ -1436,9 +1769,6 @@ els.delConfiguracaoBtn?.addEventListener("click", () => {
 
 els.closeDeleteConfiguracaoModalBtn?.addEventListener("click", closeDeleteConfiguracaoModal);
 els.cancelDeleteConfiguracaoBtn?.addEventListener("click", closeDeleteConfiguracaoModal);
-els.deleteConfiguracaoModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.deleteConfiguracaoModalBackdrop) closeDeleteConfiguracaoModal();
-});
 
 els.confirmDeleteConfiguracaoBtn?.addEventListener("click", async () => {
   if (!state.deletingConfiguracao) return;
@@ -1471,9 +1801,6 @@ els.confirmDeleteConfiguracaoBtn?.addEventListener("click", async () => {
 
 els.closeConfiguracaoModalBtn?.addEventListener("click", closeConfiguracaoModal);
 els.cancelConfiguracaoBtn?.addEventListener("click", closeConfiguracaoModal);
-els.configuracaoModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.configuracaoModalBackdrop) closeConfiguracaoModal();
-});
 
 els.configuracaoForm?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -1540,12 +1867,6 @@ els.refreshQrCodeBtn?.addEventListener("click", async () => {
 
 els.doneQrCodeBtn?.addEventListener("click", finishQrCodeModalFlow);
 
-els.qrCodeModalBackdrop?.addEventListener("click", (ev) => {
-  if (ev.target === els.qrCodeModalBackdrop) {
-    finishQrCodeModalFlow();
-  }
-});
-
 async function init() {
   const SIDEBAR_COLLAPSED_KEY = "huginn_sidebar_collapsed";
   if (els.toggleSidebarBtn && els.sidebar) {
@@ -1566,6 +1887,7 @@ async function init() {
   state.session = session;
   renderSessionHeader();
   renderConfiguracaoSummary();
+  loadWorldDdiCountries();
 
   try {
     const me = await apiFetch("/api/auth/me");

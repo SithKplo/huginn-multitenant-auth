@@ -119,6 +119,9 @@ const els = {
   newRepositorioBtn: document.getElementById("newRepositorioBtn"),
   delRepositorioBtn: document.getElementById("delRepositorioBtn"),
   repoAzureTenantId: document.getElementById("repoAzureTenantId"),
+  repoAzureClientId: document.getElementById("repoAzureClientId"),
+  repoAzureClientSecretStatus: document.getElementById("repoAzureClientSecretStatus"),
+  repoAzureScope: document.getElementById("repoAzureScope"),
   repoSharepointPath: document.getElementById("repoSharepointPath"),
   repoDifyKnowledgeId: document.getElementById("repoDifyKnowledgeId"),
   repoStatusAtivo: document.getElementById("repoStatusAtivo"),
@@ -138,6 +141,10 @@ const els = {
   repositorioModalTitle: document.getElementById("repositorioModalTitle"),
   repositorioModalErr: document.getElementById("repositorioModalErr"),
   cfgAzureTenantId: document.getElementById("cfgAzureTenantId"),
+  cfgAzureClientId: document.getElementById("cfgAzureClientId"),
+  cfgAzureClientSecret: document.getElementById("cfgAzureClientSecret"),
+  cfgAzureClientSecretHint: document.getElementById("cfgAzureClientSecretHint"),
+  cfgAzureScope: document.getElementById("cfgAzureScope"),
   cfgSharepointPath: document.getElementById("cfgSharepointPath"),
   cfgRepoAtivo: document.getElementById("cfgRepoAtivo"),
   cancelRepositorioBtn: document.getElementById("cancelRepositorioBtn"),
@@ -822,6 +829,27 @@ function normalizeRepositorioPayload(rawResp) {
       ""
   ).trim();
 
+  const azureClientId = String(
+    repoObj?.id_azure_client ??
+      repoObj?.idAzureClient ??
+      repoObj?.IdAzureClient ??
+      ""
+  ).trim();
+
+  const azureScope = String(
+    repoObj?.id_azure_scope ??
+      repoObj?.idAzureScope ??
+      repoObj?.IdAzureScope ??
+      ""
+  ).trim();
+
+  const hasAzureClientSecret = Boolean(
+    repoObj?.has_azure_client_secret ??
+      repoObj?.hasAzureClientSecret ??
+      repoObj?.HasAzureClientSecret ??
+      false
+  );
+
   const sharepointPath = String(
     repoObj?.ds_sharepoint_path ??
       repoObj?.dsSharepointPath ??
@@ -840,6 +868,9 @@ function normalizeRepositorioPayload(rawResp) {
     repoObj?.id_configuracao_repositorio ||
       repoObj?.idConfiguracaoRepositorio ||
       azureTenantId ||
+      azureClientId ||
+      hasAzureClientSecret ||
+      azureScope ||
       sharepointPath ||
       difyKnowledgeId
   );
@@ -849,6 +880,9 @@ function normalizeRepositorioPayload(rawResp) {
   return {
     ...(repoObj || {}),
     cd_azure_tenant_id: azureTenantId,
+    id_azure_client: azureClientId,
+    has_azure_client_secret: hasAzureClientSecret,
+    id_azure_scope: azureScope,
     ds_sharepoint_path: sharepointPath,
     id_dify_knowledge: difyKnowledgeId
   };
@@ -857,14 +891,28 @@ function normalizeRepositorioPayload(rawResp) {
 function renderRepositorioSummary(repo = state.repositorioAtual) {
   const activeRepo = repo ?? state.repositorioAtual;
   const tenantId = activeRepo?.cd_azure_tenant_id || "-";
+  const clientId = activeRepo?.id_azure_client || "-";
+  const hasSecret = Boolean(activeRepo?.has_azure_client_secret);
+  const scope = activeRepo?.id_azure_scope || "-";
   const spPath = activeRepo?.ds_sharepoint_path || "-";
   const difyId = activeRepo?.id_dify_knowledge || "-";
 
   const hasConfig = Boolean(
-    activeRepo && (activeRepo.cd_azure_tenant_id || activeRepo.ds_sharepoint_path || activeRepo.id_dify_knowledge)
+    activeRepo &&
+      (activeRepo.cd_azure_tenant_id ||
+        activeRepo.id_azure_client ||
+        hasSecret ||
+        activeRepo.id_azure_scope ||
+        activeRepo.ds_sharepoint_path ||
+        activeRepo.id_dify_knowledge)
   );
 
   if (els.repoAzureTenantId) els.repoAzureTenantId.textContent = tenantId || "-";
+  if (els.repoAzureClientId) els.repoAzureClientId.textContent = clientId || "-";
+  if (els.repoAzureClientSecretStatus) {
+    els.repoAzureClientSecretStatus.textContent = hasSecret ? "Configurado (criptografado)" : "Não configurado";
+  }
+  if (els.repoAzureScope) els.repoAzureScope.textContent = scope || "-";
   if (els.repoSharepointPath) els.repoSharepointPath.textContent = spPath || "-";
   if (els.repoDifyKnowledgeId) els.repoDifyKnowledgeId.textContent = difyId || "-";
 
@@ -912,11 +960,31 @@ async function openRepositorioModal() {
   if (els.cfgAzureTenantId) {
     els.cfgAzureTenantId.value = currentRepo?.cd_azure_tenant_id || "";
   }
+  if (els.cfgAzureClientId) {
+    els.cfgAzureClientId.value = currentRepo?.id_azure_client || "";
+  }
+  if (els.cfgAzureClientSecret) {
+    els.cfgAzureClientSecret.value = "";
+  }
+  if (els.cfgAzureClientSecretHint) {
+    els.cfgAzureClientSecretHint.textContent = currentRepo?.has_azure_client_secret
+      ? "Client Secret já cadastrado e protegido. Deixe em branco para manter o valor atual."
+      : "Armazenado criptografado no servidor.";
+  }
+ 
+  const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
+
+  if (els.cfgAzureScope) {
+    els.cfgAzureScope.value =
+      currentRepo?.ds_azure_scope ||
+      currentRepo?.cd_azure_scope ||
+      DEFAULT_AZURE_SCOPE;
+  }
   if (els.cfgSharepointPath) {
     els.cfgSharepointPath.value = currentRepo?.ds_sharepoint_path || "";
   }
   if (els.cfgRepoAtivo) {
-    els.cfgRepoAtivo.checked = true;
+    els.cfgRepoAtivo.checked = currentRepo?.is_ativo ?? true;
   }
 
   els.repositorioModalBackdrop?.classList.remove("hidden");
@@ -2051,13 +2119,25 @@ els.repositorioForm?.addEventListener("submit", async (ev) => {
   if (els.btnSalvarRepositorio) els.btnSalvarRepositorio.disabled = true;
 
   const azureTenantId = (els.cfgAzureTenantId?.value || "").trim() || null;
+  const azureClientId = (els.cfgAzureClientId?.value || "").trim() || null;
+  const azureClientSecret = (els.cfgAzureClientSecret?.value || "").trim() || null;
+  const azureScope = (els.cfgAzureScope?.value || "").trim() || null;
   const sharepointPath = (els.cfgSharepointPath?.value || "").trim() || null;
+  const isAtivo = Boolean(els.cfgRepoAtivo?.checked);
 
   const payload = {
     cd_azure_tenant_id: azureTenantId,
+    id_azure_client: azureClientId,
+    id_azure_client_secret: azureClientSecret,
+    id_azure_scope: azureScope,
     ds_sharepoint_path: sharepointPath,
+    is_ativo: isAtivo,
     cdAzureTenantId: azureTenantId,
-    dsSharepointPath: sharepointPath
+    idAzureClient: azureClientId,
+    idAzureClientSecret: azureClientSecret,
+    idAzureScope: azureScope,
+    dsSharepointPath: sharepointPath,
+    isAtivo
   };
 
   try {
@@ -2068,8 +2148,12 @@ els.repositorioForm?.addEventListener("submit", async (ev) => {
 
     const saved = normalizeRepositorioPayload(rawResp) || {
       cd_azure_tenant_id: azureTenantId || "",
+      id_azure_client: azureClientId || "",
+      has_azure_client_secret: Boolean(azureClientSecret || state.repositorioAtual?.has_azure_client_secret),
+      id_azure_scope: azureScope || "",
       ds_sharepoint_path: sharepointPath || "",
-      id_dify_knowledge: ""
+      id_dify_knowledge: "",
+      is_ativo: isAtivo
     };
 
     state.repositorioAtual = saved;

@@ -93,8 +93,10 @@ public sealed record ConfiguracaoEvolutionResponse(
 
 public sealed record ConfiguracaoRepositorioUpsertRequest(
     [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
+    [property: JsonPropertyName("id_azure_client")] string? IdAzureClient,
+    [property: JsonPropertyName("id_azure_client_secret")] string? IdAzureClientSecret,
+    [property: JsonPropertyName("id_azure_scope")] string? IdAzureScope,
     [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
-    [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
     [property: JsonPropertyName("is_ativo")] bool IsAtivo = true
 );
 
@@ -102,6 +104,9 @@ public sealed record ConfiguracaoRepositorioResponse(
     [property: JsonPropertyName("id_configuracao_repositorio")] Guid? IdConfiguracaoRepositorio,
     [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
     [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
+    [property: JsonPropertyName("id_azure_client")] string? IdAzureClient,
+    [property: JsonPropertyName("id_azure_scope")] string? IdAzureScope,
+    [property: JsonPropertyName("has_azure_client_secret")] bool HasAzureClientSecret,
     [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
     [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
     [property: JsonPropertyName("is_ativo")] bool IsAtivo,

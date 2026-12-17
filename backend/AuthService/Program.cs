@@ -102,6 +102,9 @@ builder.Services.AddSwaggerGen(options =>
 });
 
 builder.Services.AddHttpClient();
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<AzureSecretProtector>();
+
 
 var app = builder.Build();
 

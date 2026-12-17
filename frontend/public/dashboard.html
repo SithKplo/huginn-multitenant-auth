@@ -272,7 +272,7 @@
         <div class="panel-header">
           <div>
             <h2>Configuração Repositório</h2>
-            <p>Gerencie os parâmetros de Azure Entra ID (Tenant), SharePoint e Dify Knowledge da empresa.</p>
+            <p>Gerencie os parâmetros de Azure Entra ID, SharePoint e Dify Knowledge da empresa.</p>
           </div>
           <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
             <button class="btn btn-primary" id="newRepositorioBtn" type="button">Novo Repositório</button>
@@ -310,6 +310,18 @@
           <div class="info-card">
             <div class="k">Azure Tenant ID</div>
             <div class="v" id="repoAzureTenantId">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Azure Client ID</div>
+            <div class="v" id="repoAzureClientId">-</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Azure Client Secret</div>
+            <div class="v" id="repoAzureClientSecretStatus">Não configurado</div>
+          </div>
+          <div class="info-card">
+            <div class="k">Azure Scope</div>
+            <div class="v" id="repoAzureScope">-</div>
           </div>
           <div class="info-card">
             <div class="k">SharePoint Path</div>
@@ -544,7 +556,7 @@
     </form>
   </div>
 
-  <!-- Modal Novo Repositório -->
+  <!-- Modal Novo / Editar Repositório -->
   <div class="modal-backdrop hidden" id="repositorioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="repositorioModalTitle">
     <form class="modal" id="repositorioForm">
       <div class="modal-header">
@@ -559,6 +571,35 @@
         name="cdAzureTenantId"
         type="text"
         placeholder="00000000-0000-0000-0000-000000000000"
+      />
+
+      <label for="cfgAzureClientId">Application (client) ID (Azure Entra ID)</label>
+      <input
+        id="cfgAzureClientId"
+        name="idAzureClient"
+        type="text"
+        placeholder="00000000-0000-0000-0000-000000000000"
+      />
+
+      <label for="cfgAzureClientSecret">Client Secret (Azure Entra ID)</label>
+      <input
+        id="cfgAzureClientSecret"
+        name="idAzureClientSecret"
+        type="password"
+        autocomplete="new-password"
+        placeholder="Informe o Client Secret"
+      />
+      <span class="hint" id="cfgAzureClientSecretHint">
+        Armazenado criptografado no servidor. Deixe em branco para manter o segredo já cadastrado.
+      </span>
+
+      <label for="cfgAzureScope">Scope (Azure / Microsoft Graph)</label>
+      <input
+        id="cfgAzureScope"
+        name="idAzureScope"
+        type="text"
+        value="https://graph.microsoft.com/.default"
+        placeholder="https://graph.microsoft.com/.default"
       />
 
       <label for="cfgSharepointPath">SharePoint Path</label>

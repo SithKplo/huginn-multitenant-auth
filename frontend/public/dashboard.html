@@ -272,69 +272,26 @@
         <div class="panel-header">
           <div>
             <h2>Configuração Repositório</h2>
-            <p>Gerencie os parâmetros de Azure Entra ID, SharePoint e Dify Knowledge da empresa.</p>
+            <p>Gerencie os repositórios de Azure Entra ID / SharePoint vinculados à empresa.</p>
           </div>
           <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
-            <button class="btn btn-primary" id="newRepositorioBtn" type="button">Novo Repositório</button>
-            <button
-              class="btn btn-danger btn-icon"
-              id="delRepositorioBtn"
-              type="button"
-              aria-label="Excluir repositório"
-              title="Excluir repositório"
-              style="display: none;"
-            >
-              <svg
-                xmlns="http://www.w3.org/2000/svg"
-                width="16"
-                height="16"
-                viewBox="0 0 24 24"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="2"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <polyline points="3 6 5 6 21 6"></polyline>
-                <path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path>
-                <path d="M10 11v6"></path>
-                <path d="M14 11v6"></path>
-                <path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path>
-              </svg>
-            </button>
+            <button class="btn btn-primary" id="newRepositorioBtn" type="button">+ Novo Repositório</button>
           </div>
         </div>
 
-        <div class="info-grid" id="repositorioStatusGrid">
-          <div class="info-card">
-            <div class="k">Azure Tenant ID</div>
-            <div class="v" id="repoAzureTenantId">-</div>
-          </div>
-          <div class="info-card">
-            <div class="k">Azure Client ID</div>
-            <div class="v" id="repoAzureClientId">-</div>
-          </div>
-          <div class="info-card">
-            <div class="k">Azure Client Secret</div>
-            <div class="v" id="repoAzureClientSecretStatus">Não configurado</div>
-          </div>
-          <div class="info-card">
-            <div class="k">Azure Scope</div>
-            <div class="v" id="repoAzureScope">-</div>
-          </div>
-          <div class="info-card">
-            <div class="k">SharePoint Path</div>
-            <div class="v" id="repoSharepointPath">-</div>
-          </div>
-          <div class="info-card">
-            <div class="k">Dify Knowledge ID</div>
-            <div class="v" id="repoDifyKnowledgeId">-</div>
-          </div>
-          <div class="info-card">
-            <div class="k">Status Repositório</div>
-            <div class="v" id="repoStatusAtivo">Não configurado</div>
-          </div>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Nome do Repositório</th>
+                <th>SharePoint Site</th>
+                <th>Pasta</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="repositoriosTbody"></tbody>
+          </table>
         </div>
       </section>
     </main>
@@ -565,6 +522,16 @@
 
       <div class="banner banner-err hidden" id="repositorioModalErr"></div>
 
+      <label for="cfgNomeRepositorio">Nome do Repositório</label>
+      <input
+        id="cfgNomeRepositorio"
+        name="nmRepositorio"
+        type="text"
+        maxlength="120"
+        placeholder="ex: SharePoint Comercial"
+        required
+      />
+
       <label for="cfgAzureTenantId">Directory (tenant) ID (Azure Entra ID)</label>
       <input
         id="cfgAzureTenantId"
@@ -602,13 +569,65 @@
         placeholder="https://graph.microsoft.com/.default"
       />
 
-      <label for="cfgSharepointPath">SharePoint Path</label>
+      <hr class="modal-divider" />
+
+      <div class="connect-action-row">
+        <button
+          class="btn btn-secondary"
+          id="btnConectarSharePoint"
+          type="button"
+        >
+          Conectar SharePoint
+        </button>
+        <div class="sharepoint-status hidden" id="sharepointConnectStatus" role="status" aria-live="polite"></div>
+      </div>
+
+      <div class="sharepoint-sites-box hidden" id="sharepointSitesWrap">
+        <label for="sharepointSiteSelect">Sites SharePoint encontrados</label>
+        <select id="sharepointSiteSelect" name="sharepointSiteSelect">
+          <option value="">Selecione um site...</option>
+        </select>
+      </div>
+
+      <label for="cfgSharepointSite">SharePoint Site</label>
       <input
-        id="cfgSharepointPath"
-        name="dsSharepointPath"
+        id="cfgSharepointSite"
+        name="dsSharepointSite"
         type="text"
         placeholder="/sites/sua-empresa/Documentos..."
       />
+
+      <label for="cfgSharepointFolder">Pasta do SharePoint</label>
+      <div class="folder-picker-row">
+        <input
+          id="cfgSharepointFolder"
+          name="dsSharepointFolderPath"
+          type="text"
+          placeholder="/ (raiz) ou /Contratos/2026"
+        />
+        <button
+          class="btn btn-secondary btn-icon folder-picker-btn"
+          id="btnEscolherPastaSharePoint"
+          type="button"
+          title="Escolher pasta na árvore do SharePoint"
+          aria-label="Escolher pasta na árvore do SharePoint"
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            width="17"
+            height="17"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+          </svg>
+        </button>
+      </div>
 
       <label class="checkbox-row">
         <input id="cfgRepoAtivo" name="isAtivo" type="checkbox" checked />
@@ -622,6 +641,36 @@
     </form>
   </div>
 
+  <!-- Modal Árvore de Pastas do SharePoint -->
+  <div class="modal-backdrop hidden" id="folderTreeModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="folderTreeModalTitle">
+    <div class="modal folder-tree-modal">
+      <div class="modal-header">
+        <h3 id="folderTreeModalTitle">Selecionar Pasta do SharePoint</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="folderTreeModalErr"></div>
+
+      <div class="folder-drive-row">
+        <label for="sharepointDriveSelect">Biblioteca (Drive)</label>
+        <select id="sharepointDriveSelect">
+          <option value="">Carregando bibliotecas...</option>
+        </select>
+      </div>
+
+      <div class="folder-selected-bar">
+        <span>Selecionada:</span>
+        <strong id="folderTreeSelectedPath">/</strong>
+      </div>
+
+      <div class="folder-tree-box" id="folderTreeContainer" role="tree" aria-label="Árvore de pastas do SharePoint"></div>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelFolderTreeBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="confirmFolderTreeBtn" type="button">Usar pasta</button>
+      </div>
+    </div>
+  </div>
+
   <!-- Modal Confirmação Exclusão de Repositório -->
   <div class="modal-backdrop hidden" id="deleteRepositorioModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteRepositorioModalTitle">
     <div class="modal">
@@ -632,7 +681,7 @@
       <div class="banner banner-err hidden" id="deleteRepositorioModalErr"></div>
 
       <p class="subtitle" id="deleteRepositorioMessage">
-        Confirma a exclusão da configuração de repositório e a limpeza do Dify Knowledge desta empresa?
+        Confirma a exclusão deste repositório?
       </p>
 
       <div class="modal-actions">

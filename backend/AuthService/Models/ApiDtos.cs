@@ -92,24 +92,49 @@ public sealed record ConfiguracaoEvolutionResponse(
 );
 
 public sealed record ConfiguracaoRepositorioUpsertRequest(
+    [property: JsonPropertyName("nm_repositorio")] string? NmRepositorio,
     [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
     [property: JsonPropertyName("id_azure_client")] string? IdAzureClient,
     [property: JsonPropertyName("id_azure_client_secret")] string? IdAzureClientSecret,
     [property: JsonPropertyName("id_azure_scope")] string? IdAzureScope,
-    [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
-    [property: JsonPropertyName("is_ativo")] bool IsAtivo = true
+    [property: JsonPropertyName("ds_sharepoint_hostname")] string? DsSharepointHostname,
+    [property: JsonPropertyName("ds_sharepoint_site")] string? DsSharepointSite,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo = true,
+    [property: JsonPropertyName("ds_sharepoint_drive_id")] string? DsSharepointDriveId = null,
+    [property: JsonPropertyName("ds_sharepoint_folder_id")] string? DsSharepointFolderId = null,
+    [property: JsonPropertyName("ds_sharepoint_folder_path")] string? DsSharepointFolderPath = null
 );
 
 public sealed record ConfiguracaoRepositorioResponse(
     [property: JsonPropertyName("id_configuracao_repositorio")] Guid? IdConfiguracaoRepositorio,
     [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("nm_repositorio")] string? NmRepositorio,
     [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
     [property: JsonPropertyName("id_azure_client")] string? IdAzureClient,
     [property: JsonPropertyName("id_azure_scope")] string? IdAzureScope,
     [property: JsonPropertyName("has_azure_client_secret")] bool HasAzureClientSecret,
-    [property: JsonPropertyName("ds_sharepoint_path")] string? DsSharepointPath,
+    [property: JsonPropertyName("ds_sharepoint_hostname")] string? DsSharepointHostname,
+    [property: JsonPropertyName("ds_sharepoint_site")] string? DsSharepointSite,
     [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
     [property: JsonPropertyName("is_ativo")] bool IsAtivo,
     [property: JsonPropertyName("dt_criacao")] DateTime? DtCriacao,
-    [property: JsonPropertyName("dt_atualizacao")] DateTime? DtAtualizacao
+    [property: JsonPropertyName("dt_atualizacao")] DateTime? DtAtualizacao,
+    [property: JsonPropertyName("ds_sharepoint_drive_id")] string? DsSharepointDriveId = null,
+    [property: JsonPropertyName("ds_sharepoint_folder_id")] string? DsSharepointFolderId = null,
+    [property: JsonPropertyName("ds_sharepoint_folder_path")] string? DsSharepointFolderPath = null
+);
+public sealed record SharePointTokenRequest(
+    [property: JsonPropertyName("id_configuracao_repositorio")] Guid? IdConfiguracaoRepositorio,
+    [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
+    [property: JsonPropertyName("id_azure_client")] string? IdAzureClient,
+    [property: JsonPropertyName("id_azure_client_secret")] string? IdAzureClientSecret,
+    [property: JsonPropertyName("id_azure_scope")] string? IdAzureScope
+);
+
+public sealed record SharePointTokenResponse(
+    [property: JsonPropertyName("access_token")] string AccessToken,
+    [property: JsonPropertyName("token_type")] string TokenType,
+    [property: JsonPropertyName("expires_in")] int ExpiresIn,
+    [property: JsonPropertyName("tenant_id")] string TenantId,
+    [property: JsonPropertyName("scope")] string Scope
 );

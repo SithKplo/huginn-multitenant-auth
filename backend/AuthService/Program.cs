@@ -105,6 +105,10 @@ builder.Services.AddHttpClient();
 builder.Services.AddDataProtection();
 builder.Services.AddSingleton<AzureSecretProtector>();
 
+builder.Services.AddDataProtection();
+builder.Services.AddSingleton<AzureSecretProtector>();
+builder.Services.AddScoped<SharePointService>();
+
 
 var app = builder.Build();
 
@@ -133,5 +137,6 @@ app.MapEmpresaEndpoints();
 app.MapUsuarioEndpoints();
 app.MapConfiguracaoEndpoints();
 app.MapEvolutionEndpoints();
+app.MapSharePointEndpoints();
 
 app.Run("http://0.0.0.0:5080");

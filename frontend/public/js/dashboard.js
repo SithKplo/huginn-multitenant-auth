@@ -7,16 +7,36 @@ import {
   updateSessionContext
 } from "/js/api.js";
 
+const SHAREPOINT_TOKEN_ENDPOINT = "/api/sharepoint/token";
+const SHAREPOINT_SITES_ENDPOINT = "/api/sharepoint/sites";
+const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
+
 const state = {
   session: null,
   activeTab: "overview",
   usuarios: [],
   empresas: [],
+  repositorios: [],
   configuracaoAtual: null,
-  repositorioAtual: null,
+  sharepointToken: null,
+  sharepointSites: [],
+  selectedSharePointId: null,
+  sharepointDrives: [],
+  selectedDriveId: null,
+  selectedFolderId: null,
+  selectedFolderPath: "/",
+  folderTreeDraft: {
+    driveId: null,
+    folderId: null,
+    folderPath: "/",
+    loadedNodes: {},
+    expandedNodes: {}
+  },
   qrConfiguracao: null,
   editingUsuarioId: null,
   editingEmpresaId: null,
+  editingRepositorioId: null,
+  editingRepositorioHasSecret: false,
   deletingUsuario: null,
   deletingEmpresa: null,
   deletingConfiguracao: null,
@@ -117,14 +137,7 @@ const els = {
   cfgIntegracao: document.getElementById("cfgIntegracao"),
 
   newRepositorioBtn: document.getElementById("newRepositorioBtn"),
-  delRepositorioBtn: document.getElementById("delRepositorioBtn"),
-  repoAzureTenantId: document.getElementById("repoAzureTenantId"),
-  repoAzureClientId: document.getElementById("repoAzureClientId"),
-  repoAzureClientSecretStatus: document.getElementById("repoAzureClientSecretStatus"),
-  repoAzureScope: document.getElementById("repoAzureScope"),
-  repoSharepointPath: document.getElementById("repoSharepointPath"),
-  repoDifyKnowledgeId: document.getElementById("repoDifyKnowledgeId"),
-  repoStatusAtivo: document.getElementById("repoStatusAtivo"),
+  repositoriosTbody: document.getElementById("repositoriosTbody"),
 
   configuracaoModalBackdrop: document.getElementById("configuracaoModalBackdrop"),
   configuracaoForm: document.getElementById("configuracaoForm"),
@@ -140,15 +153,31 @@ const els = {
   repositorioForm: document.getElementById("repositorioForm"),
   repositorioModalTitle: document.getElementById("repositorioModalTitle"),
   repositorioModalErr: document.getElementById("repositorioModalErr"),
+  cfgNomeRepositorio: document.getElementById("cfgNomeRepositorio"),
   cfgAzureTenantId: document.getElementById("cfgAzureTenantId"),
   cfgAzureClientId: document.getElementById("cfgAzureClientId"),
   cfgAzureClientSecret: document.getElementById("cfgAzureClientSecret"),
   cfgAzureClientSecretHint: document.getElementById("cfgAzureClientSecretHint"),
   cfgAzureScope: document.getElementById("cfgAzureScope"),
-  cfgSharepointPath: document.getElementById("cfgSharepointPath"),
+  btnConectarSharePoint: document.getElementById("btnConectarSharePoint"),
+  sharepointConnectStatus: document.getElementById("sharepointConnectStatus"),
+  sharepointSitesWrap: document.getElementById("sharepointSitesWrap"),
+  sharepointSiteSelect: document.getElementById("sharepointSiteSelect"),
+  cfgSharepointHostname: document.getElementById("cfgSharepointHostname"),
+  cfgSharepointSite: document.getElementById("cfgSharepointSite"),
+  cfgSharepointFolder: document.getElementById("cfgSharepointFolder"),
+  btnEscolherPastaSharePoint: document.getElementById("btnEscolherPastaSharePoint"),
   cfgRepoAtivo: document.getElementById("cfgRepoAtivo"),
   cancelRepositorioBtn: document.getElementById("cancelRepositorioBtn"),
   btnSalvarRepositorio: document.getElementById("btnSalvarRepositorio"),
+
+  folderTreeModalBackdrop: document.getElementById("folderTreeModalBackdrop"),
+  folderTreeModalErr: document.getElementById("folderTreeModalErr"),
+  sharepointDriveSelect: document.getElementById("sharepointDriveSelect"),
+  folderTreeSelectedPath: document.getElementById("folderTreeSelectedPath"),
+  folderTreeContainer: document.getElementById("folderTreeContainer"),
+  cancelFolderTreeBtn: document.getElementById("cancelFolderTreeBtn"),
+  confirmFolderTreeBtn: document.getElementById("confirmFolderTreeBtn"),
 
   deleteRepositorioModalBackdrop: document.getElementById("deleteRepositorioModalBackdrop"),
   deleteRepositorioModalErr: document.getElementById("deleteRepositorioModalErr"),
@@ -285,7 +314,7 @@ function isValidCnpj(value) {
   return digit2 === Number(digits[13]);
 }
 
-// DDI + Bandeiras (restcountries.com + flagcdn.com)
+// DDI + Bandeiras
 const FALLBACK_DDI_COUNTRIES = [
   { code: "+55", iso2: "br", country: "Brasil" },
   { code: "+1", iso2: "us", country: "Estados Unidos" },
@@ -382,11 +411,7 @@ async function loadWorldDdiCountries() {
           if (seen.has(dedupeKey)) continue;
           seen.add(dedupeKey);
 
-          parsed.push({
-            code,
-            iso2,
-            country: countryName
-          });
+          parsed.push({ code, iso2, country: countryName });
         }
       }
 
@@ -744,17 +769,9 @@ function syncConfiguracaoActionButtons(cfg) {
   const aguardandoCriacao = isAguardandoCriacaoStatus(cfg);
   const showConnect = canShowConnectTelefoneButton(cfg);
 
-  if (btnNova) {
-    btnNova.disabled = !aguardandoCriacao;
-  }
-
-  if (btnConnect) {
-    btnConnect.style.display = showConnect ? "inline-flex" : "none";
-  }
-
-  if (btnExcluir) {
-    btnExcluir.style.display = aguardandoCriacao ? "none" : "inline-flex";
-  }
+  if (btnNova) btnNova.disabled = !aguardandoCriacao;
+  if (btnConnect) btnConnect.style.display = showConnect ? "inline-flex" : "none";
+  if (btnExcluir) btnExcluir.style.display = aguardandoCriacao ? "none" : "inline-flex";
 }
 
 function renderOverviewStatus(cfg = state.configuracaoAtual) {
@@ -815,118 +832,687 @@ function canManageConfiguracao() {
   return role === "superadmin" || role === "admin";
 }
 
+function extractSharePointSitePath(rawPathOrUrl) {
+  const value = String(rawPathOrUrl || "").trim();
+  if (!value) return "";
+
+  if (value.startsWith("http://") || value.startsWith("https://")) {
+    try {
+      const pathname = new URL(value).pathname;
+      const parts = pathname.split("/").filter(Boolean);
+      if (parts.length >= 2 && parts[0].toLowerCase() === "sites") {
+        return `/sites/${parts[1]}`;
+      }
+      return pathname;
+    } catch {
+      return value;
+    }
+  }
+
+  const parts = value.split("/").filter(Boolean);
+  if (parts.length >= 2 && parts[0].toLowerCase() === "sites") {
+    return `/sites/${parts[1]}`;
+  }
+  return value.startsWith("/") ? value : `/${value}`;
+}
+
+function normalizeFolderPath(rawPath) {
+  const cleaned = String(rawPath || "").trim().replace(/\\/g, "/");
+  if (!cleaned || cleaned === "/") return "/";
+  return cleaned.startsWith("/") ? cleaned.replace(/\/+$/, "") || "/" : `/${cleaned.replace(/\/+$/, "")}`;
+}
+
+function getSelectedSharePointSite() {
+  const rawIdx = els.sharepointSiteSelect?.value;
+  if (rawIdx === undefined || rawIdx === "") return null;
+  const idx = Number(rawIdx);
+  if (Number.isNaN(idx) || idx < 0) return null;
+  return state.sharepointSites[idx] || null;
+}
+
+function getEffectiveSharePointSiteId() {
+  const selectedSite = getSelectedSharePointSite();
+  const fromSelect = String(selectedSite?.id || "").trim();
+  const fromInput = String(els.cfgSharepointHostname?.value || "").trim();
+  const fromState = String(state.selectedSharePointId || "").trim();
+  return fromSelect || fromState || fromInput || "";
+}
+
 // --- Configuração Repositório ---
-function normalizeRepositorioPayload(rawResp) {
-  const repoObj =
-    rawResp && typeof rawResp === "object" && !Array.isArray(rawResp)
-      ? (rawResp.data ?? rawResp.repositorio ?? rawResp)
-      : null;
+function normalizeRepositorioItem(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+
+  const id = String(
+    raw.id_configuracao_repositorio ??
+      raw.idConfiguracaoRepositorio ??
+      raw.IdConfiguracaoRepositorio ??
+      ""
+  ).trim();
+
+  const nmRepositorio = String(
+    raw.nm_repositorio ??
+      raw.nmRepositorio ??
+      raw.NmRepositorio ??
+      ""
+  ).trim();
 
   const azureTenantId = String(
-    repoObj?.cd_azure_tenant_id ??
-      repoObj?.cdAzureTenantId ??
-      repoObj?.CdAzureTenantId ??
+    raw.cd_azure_tenant_id ??
+      raw.cdAzureTenantId ??
+      raw.CdAzureTenantId ??
       ""
   ).trim();
 
   const azureClientId = String(
-    repoObj?.id_azure_client ??
-      repoObj?.idAzureClient ??
-      repoObj?.IdAzureClient ??
+    raw.id_azure_client ??
+      raw.idAzureClient ??
+      raw.IdAzureClient ??
       ""
   ).trim();
 
   const azureScope = String(
-    repoObj?.id_azure_scope ??
-      repoObj?.idAzureScope ??
-      repoObj?.IdAzureScope ??
+    raw.id_azure_scope ??
+      raw.idAzureScope ??
+      raw.IdAzureScope ??
       ""
   ).trim();
 
   const hasAzureClientSecret = Boolean(
-    repoObj?.has_azure_client_secret ??
-      repoObj?.hasAzureClientSecret ??
-      repoObj?.HasAzureClientSecret ??
+    raw.has_azure_client_secret ??
+      raw.hasAzureClientSecret ??
+      raw.HasAzureClientSecret ??
       false
   );
 
-  const sharepointPath = String(
-    repoObj?.ds_sharepoint_path ??
-      repoObj?.dsSharepointPath ??
-      repoObj?.DsSharepointPath ??
+  const sharepointSiteId = String(
+    raw.ds_sharepoint_hostname ??
+      raw.dsSharepointHostname ??
+      raw.DsSharepointHostname ??
+      ""
+  ).trim();
+
+  const sharepointSite = String(
+    raw.ds_sharepoint_site ??
+      raw.dsSharepointSite ??
+      raw.DsSharepointSite ??
+      ""
+  ).trim();
+
+  const sharepointDriveId = String(
+    raw.ds_sharepoint_drive_id ??
+      raw.dsSharepointDriveId ??
+      raw.DsSharepointDriveId ??
+      ""
+  ).trim();
+
+  const sharepointFolderId = String(
+    raw.ds_sharepoint_folder_id ??
+      raw.dsSharepointFolderId ??
+      raw.DsSharepointFolderId ??
+      ""
+  ).trim();
+
+  const sharepointFolderPath = String(
+    raw.ds_sharepoint_folder_path ??
+      raw.dsSharepointFolderPath ??
+      raw.DsSharepointFolderPath ??
       ""
   ).trim();
 
   const difyKnowledgeId = String(
-    repoObj?.id_dify_knowledge ??
-      repoObj?.idDifyKnowledge ??
-      repoObj?.IdDifyKnowledge ??
+    raw.id_dify_knowledge ??
+      raw.idDifyKnowledge ??
+      raw.IdDifyKnowledge ??
       ""
   ).trim();
 
+  const isAtivo =
+    raw.is_ativo !== undefined
+      ? Boolean(raw.is_ativo)
+      : raw.isAtivo !== undefined
+        ? Boolean(raw.isAtivo)
+        : raw.IsAtivo !== undefined
+          ? Boolean(raw.IsAtivo)
+          : true;
+
   const hasRecord = Boolean(
-    repoObj?.id_configuracao_repositorio ||
-      repoObj?.idConfiguracaoRepositorio ||
+    id ||
+      nmRepositorio ||
       azureTenantId ||
       azureClientId ||
       hasAzureClientSecret ||
       azureScope ||
-      sharepointPath ||
+      sharepointSiteId ||
+      sharepointSite ||
+      sharepointDriveId ||
+      sharepointFolderId ||
+      sharepointFolderPath ||
       difyKnowledgeId
   );
 
   if (!hasRecord) return null;
 
   return {
-    ...(repoObj || {}),
+    ...raw,
+    id_configuracao_repositorio: id,
+    nm_repositorio: nmRepositorio,
     cd_azure_tenant_id: azureTenantId,
     id_azure_client: azureClientId,
     has_azure_client_secret: hasAzureClientSecret,
     id_azure_scope: azureScope,
-    ds_sharepoint_path: sharepointPath,
-    id_dify_knowledge: difyKnowledgeId
+    ds_sharepoint_hostname: sharepointSiteId,
+    ds_sharepoint_site: sharepointSite,
+    ds_sharepoint_drive_id: sharepointDriveId,
+    ds_sharepoint_folder_id: sharepointFolderId,
+    ds_sharepoint_folder_path: sharepointFolderPath,
+    id_dify_knowledge: difyKnowledgeId,
+    is_ativo: isAtivo
   };
 }
 
-function renderRepositorioSummary(repo = state.repositorioAtual) {
-  const activeRepo = repo ?? state.repositorioAtual;
-  const tenantId = activeRepo?.cd_azure_tenant_id || "-";
-  const clientId = activeRepo?.id_azure_client || "-";
-  const hasSecret = Boolean(activeRepo?.has_azure_client_secret);
-  const scope = activeRepo?.id_azure_scope || "-";
-  const spPath = activeRepo?.ds_sharepoint_path || "-";
-  const difyId = activeRepo?.id_dify_knowledge || "-";
+function normalizeRepositoriosList(rawResp) {
+  if (!rawResp) return [];
+  const candidate = Array.isArray(rawResp)
+    ? rawResp
+    : Array.isArray(rawResp.data)
+      ? rawResp.data
+      : Array.isArray(rawResp.repositorios)
+        ? rawResp.repositorios
+        : Array.isArray(rawResp.items)
+          ? rawResp.items
+          : (rawResp.data ?? rawResp.repositorio ?? rawResp);
 
-  const hasConfig = Boolean(
-    activeRepo &&
-      (activeRepo.cd_azure_tenant_id ||
-        activeRepo.id_azure_client ||
-        hasSecret ||
-        activeRepo.id_azure_scope ||
-        activeRepo.ds_sharepoint_path ||
-        activeRepo.id_dify_knowledge)
-  );
+  const arr = Array.isArray(candidate) ? candidate : [candidate];
+  return arr.map(normalizeRepositorioItem).filter(Boolean);
+}
 
-  if (els.repoAzureTenantId) els.repoAzureTenantId.textContent = tenantId || "-";
-  if (els.repoAzureClientId) els.repoAzureClientId.textContent = clientId || "-";
-  if (els.repoAzureClientSecretStatus) {
-    els.repoAzureClientSecretStatus.textContent = hasSecret ? "Configurado (criptografado)" : "Não configurado";
+function renderRepositoriosTable() {
+  if (!els.repositoriosTbody) return;
+  const list = Array.isArray(state.repositorios) ? state.repositorios : [];
+
+  els.repositoriosTbody.replaceChildren();
+  if (list.length === 0) {
+    els.repositoriosTbody.appendChild(createEmptyRow(5, "Nenhum repositório configurado."));
+    return;
   }
-  if (els.repoAzureScope) els.repoAzureScope.textContent = scope || "-";
-  if (els.repoSharepointPath) els.repoSharepointPath.textContent = spPath || "-";
-  if (els.repoDifyKnowledgeId) els.repoDifyKnowledgeId.textContent = difyId || "-";
 
-  if (els.repoStatusAtivo) {
-    els.repoStatusAtivo.textContent = hasConfig ? "Configurado" : "Não configurado";
-    els.repoStatusAtivo.classList.remove("badge-ok", "badge-off");
-    if (hasConfig) {
-      els.repoStatusAtivo.classList.add("badge-ok");
+  list.forEach((repo) => {
+    const tr = document.createElement("tr");
+    tr.appendChild(createTextCell(repo.nm_repositorio || "Repositório"));
+
+    const siteLabel = repo.ds_sharepoint_site || repo.ds_sharepoint_hostname || "-";
+    tr.appendChild(createTextCell(siteLabel));
+
+    const folderLabel = repo.ds_sharepoint_folder_path || (repo.ds_sharepoint_drive_id ? "/" : "-");
+    tr.appendChild(createTextCell(folderLabel));
+
+    tr.appendChild(createStatusBadge(repo.is_ativo, "Ativo", "Inativo"));
+
+    const actionTd = document.createElement("td");
+    actionTd.className = "actions-cell";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn-secondary btn-sm";
+    editBtn.textContent = "Editar";
+    editBtn.addEventListener("click", () => openRepositorioModal(repo));
+    actionTd.appendChild(editBtn);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-sm";
+    deleteBtn.title = "Excluir repositório";
+    deleteBtn.setAttribute("aria-label", `Excluir repositório ${repo.nm_repositorio || ""}`);
+    deleteBtn.appendChild(createTrashIcon());
+    deleteBtn.addEventListener("click", () => openDeleteRepositorioModal(repo));
+    actionTd.appendChild(deleteBtn);
+
+    tr.appendChild(actionTd);
+    els.repositoriosTbody.appendChild(tr);
+  });
+}
+
+function setSharePointStatus(message, type = "neutral") {
+  const el = els.sharepointConnectStatus;
+  if (!el) return;
+  if (!message) {
+    el.textContent = "";
+    el.className = "sharepoint-status hidden";
+    return;
+  }
+  el.textContent = message;
+  el.className = `sharepoint-status ${type === "ok" ? "is-ok" : type === "err" ? "is-err" : ""}`;
+}
+
+function resetSharePointConnectionState() {
+  state.sharepointToken = null;
+  state.sharepointSites = [];
+  state.selectedSharePointId = null;
+  state.sharepointDrives = [];
+  setSharePointStatus(null);
+  if (els.sharepointSitesWrap) els.sharepointSitesWrap.classList.add("hidden");
+  if (els.sharepointSiteSelect) {
+    els.sharepointSiteSelect.replaceChildren();
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Selecione um site...";
+    els.sharepointSiteSelect.appendChild(opt);
+  }
+}
+
+function extractSharePointToken(resp) {
+  if (!resp || typeof resp !== "object") return "";
+  return String(
+    resp.access_token ??
+      resp.accessToken ??
+      resp.token ??
+      resp.data?.access_token ??
+      resp.data?.accessToken ??
+      resp.data?.token ??
+      ""
+  ).trim();
+}
+
+function extractSharePointSites(resp) {
+  const rawList = Array.isArray(resp)
+    ? resp
+    : (resp?.value ?? resp?.sites ?? resp?.items ?? resp?.data?.value ?? resp?.data?.sites ?? resp?.data ?? []);
+
+  if (!Array.isArray(rawList)) return [];
+
+  return rawList
+    .map((site, index) => {
+      const id = String(site?.id ?? site?.siteId ?? site?.site_id ?? "").trim();
+      const displayName = String(
+        site?.displayName ?? site?.display_name ?? site?.name ?? site?.nm_site ?? `Site ${index + 1}`
+      ).trim();
+      const webUrl = String(site?.webUrl ?? site?.web_url ?? site?.url ?? "").trim();
+
+      let hostname = String(site?.hostname ?? site?.siteCollection?.hostname ?? "").trim();
+      if (!hostname && webUrl) {
+        try {
+          hostname = new URL(webUrl).hostname;
+        } catch {
+          hostname = "";
+        }
+      }
+
+      const rawSite = String(
+        site?.site ??
+          site?.path ??
+          site?.ds_sharepoint_site ??
+          site?.serverRelativeUrl ??
+          webUrl ??
+          ""
+      ).trim();
+
+      const sitePath = extractSharePointSitePath(rawSite);
+      return { id, displayName, hostname, webUrl, path: sitePath };
+    })
+    .filter((s) => s.id || s.displayName || s.path);
+}
+
+function renderSharePointSitesSelect(sites) {
+  if (!els.sharepointSiteSelect || !els.sharepointSitesWrap) return;
+
+  els.sharepointSiteSelect.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = sites.length > 0 ? "Selecione um site..." : "Nenhum site encontrado";
+  els.sharepointSiteSelect.appendChild(placeholder);
+
+  sites.forEach((site, idx) => {
+    const opt = document.createElement("option");
+    opt.value = String(idx);
+    const label = [site.hostname, site.path].filter(Boolean).join("");
+    opt.textContent = label ? `${site.displayName} (${label})` : site.displayName;
+    els.sharepointSiteSelect.appendChild(opt);
+  });
+
+  els.sharepointSitesWrap.classList.remove("hidden");
+}
+
+async function ensureSharePointToken() {
+  if (state.sharepointToken) return state.sharepointToken;
+
+  const tenantId = (els.cfgAzureTenantId?.value || "").trim();
+  const clientId = (els.cfgAzureClientId?.value || "").trim();
+  const clientSecret = (els.cfgAzureClientSecret?.value || "").trim();
+  const scope = (els.cfgAzureScope?.value || "").trim() || DEFAULT_AZURE_SCOPE;
+  const idConfiguracaoRepositorio = state.editingRepositorioId || null;
+
+  if (!tenantId && !idConfiguracaoRepositorio) {
+    throw new Error("Informe o Directory (tenant) ID antes de conectar.");
+  }
+  if (!clientId && !idConfiguracaoRepositorio) {
+    throw new Error("Informe o Application (client) ID antes de conectar.");
+  }
+  if (!clientSecret && !state.editingRepositorioHasSecret) {
+    throw new Error("Informe o Client Secret antes de conectar.");
+  }
+
+  const tokenResp = await apiFetch(SHAREPOINT_TOKEN_ENDPOINT, {
+    method: "POST",
+    cache: "no-store",
+    body: JSON.stringify({
+      id_configuracao_repositorio: idConfiguracaoRepositorio,
+      cd_azure_tenant_id: tenantId || null,
+      id_azure_client: clientId || null,
+      id_azure_client_secret: clientSecret || null,
+      id_azure_scope: scope
+    })
+  });
+
+  const token = extractSharePointToken(tokenResp);
+  if (!token) {
+    throw new Error("A API /api/sharepoint/token não retornou um access_token válido.");
+  }
+  state.sharepointToken = token;
+  return token;
+}
+
+async function conectarSharePointEListarSites() {
+  setModalError(els.repositorioModalErr, null);
+  resetSharePointConnectionState();
+
+  if (els.btnConectarSharePoint) els.btnConectarSharePoint.disabled = true;
+  setSharePointStatus("Solicitando token do SharePoint...");
+
+  try {
+    const token = await ensureSharePointToken();
+    setSharePointStatus("Token obtido. Buscando sites do SharePoint...", "ok");
+
+    const sitesResp = await apiFetch(SHAREPOINT_SITES_ENDPOINT, {
+      method: "GET",
+      cache: "no-store",
+      headers: {
+        "X-SharePoint-Token": token
+      }
+    });
+
+    const sites = extractSharePointSites(sitesResp);
+    state.sharepointSites = sites;
+    renderSharePointSitesSelect(sites);
+
+    if (sites.length === 0) {
+      setSharePointStatus("Token obtido, mas nenhum site foi retornado.", "ok");
+    } else {
+      setSharePointStatus(`Conectado! ${sites.length} site(s) encontrado(s).`, "ok");
     }
+  } catch (err) {
+    setSharePointStatus(err?.message || "Falha ao conectar no SharePoint.", "err");
+  } finally {
+    if (els.btnConectarSharePoint) els.btnConectarSharePoint.disabled = false;
+  }
+}
+
+// --- Árvore de Pastas do SharePoint (lazy loading) ---
+function extractDrivesList(resp) {
+  const rawList = Array.isArray(resp)
+    ? resp
+    : (resp?.value ?? resp?.drives ?? resp?.items ?? resp?.data?.value ?? resp?.data ?? []);
+  if (!Array.isArray(rawList)) return [];
+  return rawList
+    .map((d) => ({
+      id: String(d?.id ?? d?.driveId ?? "").trim(),
+      name: String(d?.name ?? d?.displayName ?? "Documentos").trim(),
+      driveType: String(d?.driveType ?? "").trim()
+    }))
+    .filter((d) => d.id);
+}
+
+function extractFoldersList(resp, parentPath = "/") {
+  const rawList = Array.isArray(resp)
+    ? resp
+    : (resp?.value ?? resp?.folders ?? resp?.items ?? resp?.data?.value ?? resp?.data ?? []);
+  if (!Array.isArray(rawList)) return [];
+
+  const basePath = normalizeFolderPath(parentPath);
+  return rawList
+    .filter((item) => item && (item.folder != null || item.isFolder === true || typeof item.childCount === "number"))
+    .map((item) => {
+      const id = String(item?.id ?? item?.itemId ?? "").trim();
+      const name = String(item?.name ?? "Pasta").trim();
+      const childCount = Number(item?.folder?.childCount ?? item?.childCount ?? 0);
+      const path = basePath === "/" ? `/${name}` : `${basePath}/${name}`;
+      return { id, name, path, childCount };
+    })
+    .filter((f) => f.id);
+}
+
+function updateFolderTreeSelectedLabel() {
+  if (!els.folderTreeSelectedPath) return;
+  els.folderTreeSelectedPath.textContent = normalizeFolderPath(state.folderTreeDraft.folderPath);
+}
+
+async function loadSharePointDrives(siteId, token) {
+  const url = `/api/sharepoint/sites/${encodeURIComponent(siteId)}/drives`;
+  const resp = await apiFetch(url, {
+    method: "GET",
+    cache: "no-store",
+    headers: { "X-SharePoint-Token": token }
+  });
+  return extractDrivesList(resp);
+}
+
+async function loadFolderChildren(driveId, itemId, parentPath, token) {
+  const query = itemId ? `?itemId=${encodeURIComponent(itemId)}` : "";
+  const url = `/api/sharepoint/drives/${encodeURIComponent(driveId)}/folders${query}`;
+  const resp = await apiFetch(url, {
+    method: "GET",
+    cache: "no-store",
+    headers: { "X-SharePoint-Token": token }
+  });
+  return extractFoldersList(resp, parentPath);
+}
+
+function renderFolderTree() {
+  if (!els.folderTreeContainer) return;
+  const draft = state.folderTreeDraft;
+  els.folderTreeContainer.replaceChildren();
+
+  // Nó raiz da biblioteca
+  const rootRow = document.createElement("div");
+  rootRow.className = "folder-tree-node";
+  if (draft.folderId === null) rootRow.classList.add("is-selected");
+
+  const rootSpacer = document.createElement("span");
+  rootSpacer.className = "folder-tree-toggle-placeholder";
+  rootRow.appendChild(rootSpacer);
+
+  const rootBtn = document.createElement("button");
+  rootBtn.type = "button";
+  rootBtn.className = "folder-tree-label";
+  rootBtn.textContent = "📁 Raiz da biblioteca (/)";
+  rootBtn.addEventListener("click", () => {
+    draft.folderId = null;
+    draft.folderPath = "/";
+    updateFolderTreeSelectedLabel();
+    renderFolderTree();
+  });
+  rootRow.appendChild(rootBtn);
+  els.folderTreeContainer.appendChild(rootRow);
+
+  const renderLevel = (parentKey, depth) => {
+    const children = draft.loadedNodes[parentKey] || [];
+    children.forEach((folder) => {
+      const nodeKey = folder.id;
+      const isExpanded = Boolean(draft.expandedNodes[nodeKey]);
+      const isSelected = draft.folderId === folder.id;
+
+      const row = document.createElement("div");
+      row.className = "folder-tree-node";
+      row.style.paddingLeft = `${depth * 18 + 6}px`;
+      if (isSelected) row.classList.add("is-selected");
+
+      const toggleBtn = document.createElement("button");
+      toggleBtn.type = "button";
+      toggleBtn.className = "folder-tree-toggle";
+      toggleBtn.setAttribute("aria-label", isExpanded ? "Recolher pasta" : "Expandir pasta");
+      toggleBtn.textContent = isExpanded ? "▾" : "▸";
+      toggleBtn.addEventListener("click", async (ev) => {
+        ev.stopPropagation();
+        if (toggleBtn.disabled) return;
+
+        if (isExpanded) {
+          draft.expandedNodes[nodeKey] = false;
+          renderFolderTree();
+          return;
+        }
+
+        draft.expandedNodes[nodeKey] = true;
+        if (!Array.isArray(draft.loadedNodes[nodeKey])) {
+          toggleBtn.disabled = true;
+          toggleBtn.textContent = "…";
+          setModalError(els.folderTreeModalErr, null);
+          try {
+            const token = await ensureSharePointToken();
+            const subFolders = await loadFolderChildren(draft.driveId, folder.id, folder.path, token);
+            draft.loadedNodes[nodeKey] = subFolders;
+          } catch (err) {
+            draft.expandedNodes[nodeKey] = false;
+            setModalError(els.folderTreeModalErr, err?.message || "Falha ao carregar subpastas.");
+          } finally {
+            toggleBtn.disabled = false;
+          }
+        }
+        renderFolderTree();
+      });
+
+      const labelBtn = document.createElement("button");
+      labelBtn.type = "button";
+      labelBtn.className = "folder-tree-label";
+      labelBtn.textContent = `📁 ${folder.name}`;
+      labelBtn.addEventListener("click", () => {
+        draft.folderId = folder.id;
+        draft.folderPath = normalizeFolderPath(folder.path);
+        updateFolderTreeSelectedLabel();
+        renderFolderTree();
+      });
+
+      row.appendChild(toggleBtn);
+      row.appendChild(labelBtn);
+      els.folderTreeContainer.appendChild(row);
+
+      if (isExpanded) {
+        renderLevel(nodeKey, depth + 1);
+      }
+    });
+  };
+
+  renderLevel("root", 1);
+}
+
+async function selectDriveAndLoadRoot(driveId) {
+  const draft = state.folderTreeDraft;
+  draft.driveId = driveId || null;
+  draft.folderId = null;
+  draft.folderPath = "/";
+  draft.loadedNodes = {};
+  draft.expandedNodes = {};
+  updateFolderTreeSelectedLabel();
+  setModalError(els.folderTreeModalErr, null);
+
+  if (!driveId) {
+    els.folderTreeContainer?.replaceChildren();
+    return;
   }
 
-  if (els.delRepositorioBtn) {
-    els.delRepositorioBtn.style.display = hasConfig ? "inline-flex" : "none";
+  if (els.folderTreeContainer) {
+    els.folderTreeContainer.textContent = "Carregando pastas...";
   }
+
+  try {
+    const token = await ensureSharePointToken();
+    const rootFolders = await loadFolderChildren(driveId, null, "/", token);
+    draft.loadedNodes.root = rootFolders;
+    renderFolderTree();
+  } catch (err) {
+    setModalError(els.folderTreeModalErr, err?.message || "Falha ao listar pastas da biblioteca.");
+    if (els.folderTreeContainer) els.folderTreeContainer.replaceChildren();
+  }
+}
+
+async function openFolderTreeModal() {
+  setModalError(els.repositorioModalErr, null);
+  setModalError(els.folderTreeModalErr, null);
+
+  const siteId = getEffectiveSharePointSiteId();
+  if (!siteId) {
+    setModalError(
+      els.repositorioModalErr,
+      "Conecte no SharePoint e escolha um Site (ou informe o Site ID) antes de escolher a pasta."
+    );
+    return;
+  }
+
+  if (els.btnEscolherPastaSharePoint) els.btnEscolherPastaSharePoint.disabled = true;
+  els.folderTreeModalBackdrop?.classList.remove("hidden");
+
+  if (els.sharepointDriveSelect) {
+    els.sharepointDriveSelect.replaceChildren();
+    const opt = document.createElement("option");
+    opt.value = "";
+    opt.textContent = "Carregando bibliotecas...";
+    els.sharepointDriveSelect.appendChild(opt);
+  }
+  if (els.folderTreeContainer) {
+    els.folderTreeContainer.textContent = "Carregando bibliotecas do site...";
+  }
+
+  try {
+    const token = await ensureSharePointToken();
+    const drives = await loadSharePointDrives(siteId, token);
+    state.sharepointDrives = drives;
+
+    els.sharepointDriveSelect?.replaceChildren();
+    if (drives.length === 0) {
+      const opt = document.createElement("option");
+      opt.value = "";
+      opt.textContent = "Nenhuma biblioteca encontrada";
+      els.sharepointDriveSelect?.appendChild(opt);
+      if (els.folderTreeContainer) els.folderTreeContainer.textContent = "Nenhuma biblioteca encontrada.";
+      return;
+    }
+
+    drives.forEach((d) => {
+      const opt = document.createElement("option");
+      opt.value = d.id;
+      opt.textContent = d.driveType ? `${d.name} (${d.driveType})` : d.name;
+      els.sharepointDriveSelect?.appendChild(opt);
+    });
+
+    const preferredDriveId =
+      (state.selectedDriveId && drives.some((d) => d.id === state.selectedDriveId)
+        ? state.selectedDriveId
+        : drives[0].id);
+
+    if (els.sharepointDriveSelect) {
+      els.sharepointDriveSelect.value = preferredDriveId;
+    }
+
+    await selectDriveAndLoadRoot(preferredDriveId);
+
+    // Se já havia pasta salva no mesmo drive, reflete no rascunho
+    if (state.selectedDriveId === preferredDriveId && state.selectedFolderId) {
+      state.folderTreeDraft.folderId = state.selectedFolderId;
+      state.folderTreeDraft.folderPath = normalizeFolderPath(
+        els.cfgSharepointFolder?.value || state.selectedFolderPath || "/"
+      );
+      updateFolderTreeSelectedLabel();
+      renderFolderTree();
+    }
+  } catch (err) {
+    setModalError(els.folderTreeModalErr, err?.message || "Falha ao carregar bibliotecas do SharePoint.");
+    if (els.folderTreeContainer) els.folderTreeContainer.replaceChildren();
+  } finally {
+    if (els.btnEscolherPastaSharePoint) els.btnEscolherPastaSharePoint.disabled = false;
+  }
+}
+
+function closeFolderTreeModal() {
+  els.folderTreeModalBackdrop?.classList.add("hidden");
+  setModalError(els.folderTreeModalErr, null);
 }
 
 async function carregarViewRepositorio() {
@@ -934,74 +1520,101 @@ async function carregarViewRepositorio() {
     const rawResp = await apiFetch(`/api/configuracao/repositorio?_t=${Date.now()}`, {
       cache: "no-store"
     });
-    const repo = normalizeRepositorioPayload(rawResp);
-    state.repositorioAtual = repo;
-    renderRepositorioSummary(repo);
-    return repo;
+    const list = normalizeRepositoriosList(rawResp);
+    state.repositorios = list;
+    renderRepositoriosTable();
+    return list;
   } catch (err) {
-    console.warn("Falha ao consultar configuração de repositório:", err);
-    renderRepositorioSummary(state.repositorioAtual);
-    return state.repositorioAtual;
+    console.warn("Falha ao consultar configurações de repositório:", err);
+    renderRepositoriosTable();
+    return state.repositorios;
   }
 }
 
-async function openRepositorioModal() {
+function openRepositorioModal(repo = null) {
   if (!canManageConfiguracao()) {
     showBanner("err", "Apenas usuários SuperAdmin ou Admin podem configurar repositórios.");
     return;
   }
 
+  const isEditing = Boolean(repo?.id_configuracao_repositorio);
+  state.editingRepositorioId = repo?.id_configuracao_repositorio || null;
+  state.editingRepositorioHasSecret = Boolean(repo?.has_azure_client_secret);
+
   setModalError(els.repositorioModalErr, null);
-  const currentRepo = (await carregarViewRepositorio()) || state.repositorioAtual;
+  resetSharePointConnectionState();
+  state.selectedSharePointId = repo?.ds_sharepoint_hostname || null;
+  state.selectedDriveId = repo?.ds_sharepoint_drive_id || null;
+  state.selectedFolderId = repo?.ds_sharepoint_folder_id || null;
+  state.selectedFolderPath = repo?.ds_sharepoint_folder_path || "/";
 
   if (els.repositorioModalTitle) {
-    els.repositorioModalTitle.textContent = currentRepo ? "Editar Repositório" : "Novo Repositório";
+    els.repositorioModalTitle.textContent = isEditing ? "Editar Repositório" : "Novo Repositório";
+  }
+  if (els.cfgNomeRepositorio) {
+    els.cfgNomeRepositorio.value = repo?.nm_repositorio || "";
+    els.cfgNomeRepositorio.disabled = isEditing;
   }
   if (els.cfgAzureTenantId) {
-    els.cfgAzureTenantId.value = currentRepo?.cd_azure_tenant_id || "";
+    els.cfgAzureTenantId.value = repo?.cd_azure_tenant_id || "";
   }
   if (els.cfgAzureClientId) {
-    els.cfgAzureClientId.value = currentRepo?.id_azure_client || "";
+    els.cfgAzureClientId.value = repo?.id_azure_client || "";
   }
   if (els.cfgAzureClientSecret) {
     els.cfgAzureClientSecret.value = "";
   }
   if (els.cfgAzureClientSecretHint) {
-    els.cfgAzureClientSecretHint.textContent = currentRepo?.has_azure_client_secret
+    els.cfgAzureClientSecretHint.textContent = repo?.has_azure_client_secret
       ? "Client Secret já cadastrado e protegido. Deixe em branco para manter o valor atual."
       : "Armazenado criptografado no servidor.";
   }
- 
-  const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
-
   if (els.cfgAzureScope) {
     els.cfgAzureScope.value =
-      currentRepo?.ds_azure_scope ||
-      currentRepo?.cd_azure_scope ||
+      repo?.id_azure_scope ||
+      repo?.ds_azure_scope ||
+      repo?.cd_azure_scope ||
       DEFAULT_AZURE_SCOPE;
   }
-  if (els.cfgSharepointPath) {
-    els.cfgSharepointPath.value = currentRepo?.ds_sharepoint_path || "";
+  if (els.cfgSharepointHostname) {
+    els.cfgSharepointHostname.value = repo?.ds_sharepoint_hostname || "";
+  }
+  if (els.cfgSharepointSite) {
+    els.cfgSharepointSite.value = repo?.ds_sharepoint_site || "";
+  }
+  if (els.cfgSharepointFolder) {
+    els.cfgSharepointFolder.value = repo?.ds_sharepoint_folder_path || "";
   }
   if (els.cfgRepoAtivo) {
-    els.cfgRepoAtivo.checked = currentRepo?.is_ativo ?? true;
+    els.cfgRepoAtivo.checked = repo ? Boolean(repo.is_ativo) : true;
   }
 
   els.repositorioModalBackdrop?.classList.remove("hidden");
-  els.cfgAzureTenantId?.focus();
+  if (isEditing) {
+    els.cfgAzureTenantId?.focus();
+  } else {
+    els.cfgNomeRepositorio?.focus();
+  }
 }
 
 function closeRepositorioModal() {
   els.repositorioModalBackdrop?.classList.add("hidden");
   setModalError(els.repositorioModalErr, null);
+  resetSharePointConnectionState();
+  state.selectedDriveId = null;
+  state.selectedFolderId = null;
+  state.selectedFolderPath = "/";
+  if (els.cfgNomeRepositorio) els.cfgNomeRepositorio.disabled = false;
+  state.editingRepositorioId = null;
+  state.editingRepositorioHasSecret = false;
 }
 
-function openDeleteRepositorioModal() {
-  state.deletingRepositorio = state.repositorioAtual || {};
+function openDeleteRepositorioModal(repo) {
+  state.deletingRepositorio = repo || null;
   setModalError(els.deleteRepositorioModalErr, null);
   if (els.deleteRepositorioMessage) {
-    const empresaNome = state.session?.empresa?.nm_empresa || "desta empresa";
-    els.deleteRepositorioMessage.textContent = `Confirma a exclusão da configuração de repositório e a limpeza do Dify Knowledge da empresa "${empresaNome}"?`;
+    const nome = repo?.nm_repositorio || "selecionado";
+    els.deleteRepositorioMessage.textContent = `Confirma a exclusão do repositório "${nome}"?`;
   }
   els.deleteRepositorioModalBackdrop?.classList.remove("hidden");
   els.cancelDeleteRepositorioBtn?.focus();
@@ -1242,14 +1855,10 @@ async function showQrCodeInModal(cfg, forceRefresh = false) {
 
   if (forceRefresh) {
     const refreshed = await refreshQrCodeFromEvolution();
-    if (refreshed) {
-      activeCfg = refreshed;
-    }
+    if (refreshed) activeCfg = refreshed;
   } else {
     const latest = await carregarViewConfiguracao();
-    if (latest) {
-      activeCfg = latest;
-    }
+    if (latest) activeCfg = latest;
   }
 
   const currentQr =
@@ -1496,7 +2105,7 @@ function switchTab(tab) {
     (async () => {
       await refreshSessionEmpresa();
       renderConfiguracaoSummary(state.configuracaoAtual);
-      renderRepositorioSummary(state.repositorioAtual);
+      renderRepositoriosTable();
       const [latestCfg] = await Promise.all([
         carregarViewConfiguracao(),
         carregarViewRepositorio()
@@ -1727,6 +2336,11 @@ function handleEscapeKeydown(ev) {
     ev.preventDefault();
     setDdiDropdownOpen(false);
     els.uDdiTrigger?.focus();
+    return;
+  }
+  if (isModalVisible(els.folderTreeModalBackdrop)) {
+    ev.preventDefault();
+    closeFolderTreeModal();
     return;
   }
   if (isModalVisible(els.qrCodeModalBackdrop)) {
@@ -2101,10 +2715,57 @@ els.configuracaoForm?.addEventListener("submit", async (ev) => {
 // Configuração Repositório listeners
 els.newRepositorioBtn?.addEventListener("click", () => {
   hideBanner();
-  openRepositorioModal();
+  openRepositorioModal(null);
 });
 
 els.cancelRepositorioBtn?.addEventListener("click", closeRepositorioModal);
+
+els.btnConectarSharePoint?.addEventListener("click", conectarSharePointEListarSites);
+
+els.sharepointSiteSelect?.addEventListener("change", (ev) => {
+  const idx = Number(ev.target.value);
+  if (Number.isNaN(idx) || idx < 0 || !state.sharepointSites[idx]) return;
+  const selected = state.sharepointSites[idx];
+
+  const siteId = String(selected.id || "").trim() || null;
+  state.selectedSharePointId = siteId;
+  state.selectedDriveId = null;
+  state.selectedFolderId = null;
+  state.selectedFolderPath = "/";
+
+  if (els.cfgSharepointHostname) {
+    els.cfgSharepointHostname.value = siteId || "";
+  }
+  if (els.cfgSharepointSite && selected.path) {
+    els.cfgSharepointSite.value = extractSharePointSitePath(selected.path);
+  }
+  if (els.cfgSharepointFolder) {
+    els.cfgSharepointFolder.value = "";
+  }
+});
+
+els.btnEscolherPastaSharePoint?.addEventListener("click", openFolderTreeModal);
+
+els.sharepointDriveSelect?.addEventListener("change", async (ev) => {
+  await selectDriveAndLoadRoot(ev.target.value);
+});
+
+els.cancelFolderTreeBtn?.addEventListener("click", closeFolderTreeModal);
+
+els.confirmFolderTreeBtn?.addEventListener("click", () => {
+  const draft = state.folderTreeDraft;
+  const normalizedPath = normalizeFolderPath(draft.folderPath);
+
+  state.selectedDriveId = draft.driveId || null;
+  state.selectedFolderId = draft.folderId || null;
+  state.selectedFolderPath = normalizedPath;
+
+  if (els.cfgSharepointFolder) {
+    els.cfgSharepointFolder.value = normalizedPath;
+  }
+
+  closeFolderTreeModal();
+});
 
 els.repositorioForm?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -2116,66 +2777,92 @@ els.repositorioForm?.addEventListener("submit", async (ev) => {
     return;
   }
 
+  const nmRepositorio = (els.cfgNomeRepositorio?.value || "").trim();
+  if (!nmRepositorio) {
+    setModalError(els.repositorioModalErr, "Informe o nome do repositório.");
+    els.cfgNomeRepositorio?.focus();
+    return;
+  }
+
   if (els.btnSalvarRepositorio) els.btnSalvarRepositorio.disabled = true;
 
+  const isEditing = Boolean(state.editingRepositorioId);
   const azureTenantId = (els.cfgAzureTenantId?.value || "").trim() || null;
   const azureClientId = (els.cfgAzureClientId?.value || "").trim() || null;
   const azureClientSecret = (els.cfgAzureClientSecret?.value || "").trim() || null;
   const azureScope = (els.cfgAzureScope?.value || "").trim() || null;
-  const sharepointPath = (els.cfgSharepointPath?.value || "").trim() || null;
+
+  const selectedSite = getSelectedSharePointSite();
+  const siteIdFromInput = (els.cfgSharepointHostname?.value || "").trim();
+  const siteIdFromSite = String(selectedSite?.id || "").trim();
+
+  const sharepointSiteId =
+    siteIdFromSite ||
+    (state.selectedSharePointId ? String(state.selectedSharePointId).trim() : "") ||
+    siteIdFromInput ||
+    null;
+  const sharepointSite = extractSharePointSitePath(els.cfgSharepointSite?.value || "") || null;
+
+  const rawFolderInput = (els.cfgSharepointFolder?.value || "").trim();
+  const sharepointFolderPath = rawFolderInput ? normalizeFolderPath(rawFolderInput) : null;
+  const sharepointFolderId =
+    sharepointFolderPath && sharepointFolderPath === normalizeFolderPath(state.selectedFolderPath)
+      ? (state.selectedFolderId || null)
+      : null;
+  const sharepointDriveId = state.selectedDriveId || null;
+
   const isAtivo = Boolean(els.cfgRepoAtivo?.checked);
 
   const payload = {
+    id_configuracao_repositorio: state.editingRepositorioId || null,
+    nm_repositorio: nmRepositorio,
     cd_azure_tenant_id: azureTenantId,
     id_azure_client: azureClientId,
     id_azure_client_secret: azureClientSecret,
     id_azure_scope: azureScope,
-    ds_sharepoint_path: sharepointPath,
+    ds_sharepoint_hostname: sharepointSiteId,
+    ds_sharepoint_site: sharepointSite,
+    ds_sharepoint_drive_id: sharepointDriveId,
+    ds_sharepoint_folder_id: sharepointFolderId,
+    ds_sharepoint_folder_path: sharepointFolderPath,
     is_ativo: isAtivo,
+    idConfiguracaoRepositorio: state.editingRepositorioId || null,
+    nmRepositorio,
     cdAzureTenantId: azureTenantId,
     idAzureClient: azureClientId,
     idAzureClientSecret: azureClientSecret,
     idAzureScope: azureScope,
-    dsSharepointPath: sharepointPath,
+    dsSharepointHostname: sharepointSiteId,
+    dsSharepointSite: sharepointSite,
+    dsSharepointDriveId: sharepointDriveId,
+    dsSharepointFolderId: sharepointFolderId,
+    dsSharepointFolderPath: sharepointFolderPath,
     isAtivo
   };
 
   try {
-    const rawResp = await apiFetch("/api/configuracao/repositorio", {
-      method: "PUT",
-      body: JSON.stringify(payload)
-    });
+    if (isEditing) {
+      await apiFetch(`/api/configuracao/repositorio/${encodeURIComponent(state.editingRepositorioId)}`, {
+        method: "PUT",
+        body: JSON.stringify(payload)
+      });
+      showBanner("ok", `Repositório "${nmRepositorio}" atualizado com sucesso.`);
+    } else {
+      await apiFetch("/api/configuracao/repositorio", {
+        method: "POST",
+        body: JSON.stringify(payload)
+      });
+      showBanner("ok", `Repositório "${nmRepositorio}" cadastrado com sucesso.`);
+    }
 
-    const saved = normalizeRepositorioPayload(rawResp) || {
-      cd_azure_tenant_id: azureTenantId || "",
-      id_azure_client: azureClientId || "",
-      has_azure_client_secret: Boolean(azureClientSecret || state.repositorioAtual?.has_azure_client_secret),
-      id_azure_scope: azureScope || "",
-      ds_sharepoint_path: sharepointPath || "",
-      id_dify_knowledge: "",
-      is_ativo: isAtivo
-    };
-
-    state.repositorioAtual = saved;
-    renderRepositorioSummary(saved);
+    closeRepositorioModal();
     await carregarViewRepositorio();
     await refreshSessionEmpresa();
-    closeRepositorioModal();
-    showBanner("ok", "Configuração de repositório salva com sucesso.");
   } catch (err) {
     setModalError(els.repositorioModalErr, err.message || "Falha ao salvar configuração de repositório.");
   } finally {
     if (els.btnSalvarRepositorio) els.btnSalvarRepositorio.disabled = false;
   }
-});
-
-els.delRepositorioBtn?.addEventListener("click", () => {
-  hideBanner();
-  if (!canManageConfiguracao()) {
-    showBanner("err", "Apenas usuários SuperAdmin ou Admin podem excluir configurações de repositório.");
-    return;
-  }
-  openDeleteRepositorioModal();
 });
 
 els.cancelDeleteRepositorioBtn?.addEventListener("click", closeDeleteRepositorioModal);
@@ -2184,22 +2871,24 @@ els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
   if (!state.deletingRepositorio) return;
   setModalError(els.deleteRepositorioModalErr, null);
   if (els.confirmDeleteRepositorioBtn) els.confirmDeleteRepositorioBtn.disabled = true;
-  if (els.delRepositorioBtn) els.delRepositorioBtn.disabled = true;
 
   try {
-    await apiFetch("/api/configuracao/repositorio", {
+    const repoId = state.deletingRepositorio.id_configuracao_repositorio;
+    const repoNome = state.deletingRepositorio.nm_repositorio || "selecionado";
+    const deleteUrl = repoId
+      ? `/api/configuracao/repositorio/${encodeURIComponent(repoId)}`
+      : "/api/configuracao/repositorio";
+
+    await apiFetch(deleteUrl, {
       method: "DELETE"
     });
     closeDeleteRepositorioModal();
-    state.repositorioAtual = null;
-    renderRepositorioSummary(null);
     await carregarViewRepositorio();
-    showBanner("ok", "Configuração de repositório removida com sucesso.");
+    showBanner("ok", `Repositório "${repoNome}" excluído com sucesso.`);
   } catch (err) {
     setModalError(els.deleteRepositorioModalErr, err.message || "Falha ao excluir configuração de repositório.");
   } finally {
     if (els.confirmDeleteRepositorioBtn) els.confirmDeleteRepositorioBtn.disabled = false;
-    if (els.delRepositorioBtn) els.delRepositorioBtn.disabled = false;
   }
 });
 
@@ -2222,6 +2911,19 @@ els.refreshQrCodeBtn?.addEventListener("click", async () => {
 els.doneQrCodeBtn?.addEventListener("click", finishQrCodeModalFlow);
 
 async function init() {
+  [
+    els.usuarioModalBackdrop,
+    els.deleteUsuarioModalBackdrop,
+    els.empresaModalBackdrop,
+    els.deleteEmpresaModalBackdrop,
+    els.configuracaoModalBackdrop,
+    els.deleteConfiguracaoModalBackdrop,
+    els.repositorioModalBackdrop,
+    els.folderTreeModalBackdrop,
+    els.deleteRepositorioModalBackdrop,
+    els.qrCodeModalBackdrop
+  ].forEach((backdrop) => backdrop?.classList.add("hidden"));
+
   const SIDEBAR_COLLAPSED_KEY = "huginn_sidebar_collapsed";
   if (els.toggleSidebarBtn && els.sidebar) {
     const savedCollapsed = sessionStorage.getItem(SIDEBAR_COLLAPSED_KEY) === "1";
@@ -2241,7 +2943,7 @@ async function init() {
   state.session = session;
   renderSessionHeader();
   renderConfiguracaoSummary();
-  renderRepositorioSummary();
+  renderRepositoriosTable();
   loadWorldDdiCountries();
 
   try {

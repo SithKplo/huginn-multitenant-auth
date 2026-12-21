@@ -962,6 +962,137 @@ tbody tr:hover {
   border-radius: 6px;
 }
 
+/* Seletor de pasta do SharePoint: input encolhe e ícone fica à direita */
+.folder-picker-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+  margin-bottom: 14px;
+}
+
+.folder-picker-row input[type="text"] {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: auto;
+  margin-bottom: 0;
+}
+
+.folder-picker-btn {
+  flex: 0 0 auto;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* Modal Árvore de Pastas do SharePoint */
+.folder-tree-modal {
+  max-width: 520px;
+}
+
+.folder-drive-row {
+  margin-bottom: 12px;
+}
+
+.folder-selected-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  margin-bottom: 10px;
+}
+
+.folder-selected-bar strong {
+  color: var(--ink);
+  font-weight: 600;
+  word-break: break-all;
+}
+
+.folder-tree-box {
+  background: #ffffff;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 8px;
+  max-height: 300px;
+  overflow-y: auto;
+  margin-bottom: 14px;
+}
+
+.folder-tree-node {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background: transparent;
+}
+
+.folder-tree-node:hover {
+  background: var(--surface-alt);
+}
+
+.folder-tree-node.is-selected {
+  background: var(--primary-soft);
+}
+
+.folder-tree-toggle,
+.folder-tree-toggle-placeholder {
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.folder-tree-toggle {
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: #ffffff;
+  color: var(--text-label);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.folder-tree-toggle:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.folder-tree-toggle:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.folder-tree-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  padding: 4px 6px;
+  text-align: left;
+  font-family: inherit;
+  font-size: 0.88rem;
+  font-weight: 500;
+  color: var(--text);
+  cursor: pointer;
+  border-radius: 4px;
+}
+
+.folder-tree-node.is-selected .folder-tree-label {
+  color: var(--primary-hover);
+  font-weight: 600;
+}
+
 code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   font-size: 0.84rem;

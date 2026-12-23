@@ -59,6 +59,9 @@ public static class ConfiguracaoEndpoints
         bool IsAtivo
     );
 
+    /// <summary>
+    /// Mapeia os endpoints de configuração de repositórios da empresa sob /api/configuracao.
+    /// </summary>
     public static IEndpointRouteBuilder MapConfiguracaoEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/configuracao")
@@ -483,17 +486,27 @@ public static class ConfiguracaoEndpoints
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            const string deleteOneSql = """
-                DELETE FROM tb_configuracoes_repositorio
-                WHERE id_configuracao_repositorio = @Id
-                  AND id_empresa = @IdEmpresa
-                RETURNING id_dify_knowledge;
-                """;
+            var resultado = await conn.QuerySingleOrDefaultAsync<(bool Found, string? DifyId)>(
+                new CommandDefinition(
+                    """
+                    WITH deleted AS (
+                        DELETE FROM tb_configuracoes_repositorio
+                        WHERE id_configuracao_repositorio = @Id
+                          AND id_empresa = @IdEmpresa
+                        RETURNING id_dify_knowledge
+                    )
+                    SELECT EXISTS(SELECT 1 FROM deleted) AS Found,
+                           (SELECT id_dify_knowledge FROM deleted LIMIT 1) AS DifyId;
+                    """,
+                    new { Id = id, IdEmpresa = idEmpresa },
+                    cancellationToken: ct));
 
-            var difyKnowledgeIdRemovido = (await conn.ExecuteScalarAsync<string?>(
-                new CommandDefinition(deleteOneSql, new { Id = id, IdEmpresa = idEmpresa }, cancellationToken: ct)))?.Trim();
+            if (!resultado.Found)
+                return Results.NotFound(new { error = "Repositório não encontrado para esta empresa." });
 
+            var difyKnowledgeIdRemovido = resultado.DifyId?.Trim();
             string? avisoDify = null;
+
             if (!string.IsNullOrWhiteSpace(difyKnowledgeIdRemovido))
             {
                 var difyApiKey = await difyService.ObterApiKeyGlobalAsync(db, ct);

@@ -7,224 +7,189 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace AuthService.Endpoints;
 
-/// <summary>
-/// Endpoints e validações para gerenciamento de usuários (/api/usuarios) com isolamento multi-tenant.
-/// </summary>
 public static class UsuarioEndpoints
 {
     private sealed record EmpresaAlvoRow(Guid IdEmpresa, string NmApelidoEmpresa, bool IsActiveEmpresa);
-    private sealed record EmpresaTokenRow(Guid IdEmpresa, string NmApelidoEmpresa);
-    private sealed record UsuarioInsertedRow(
+
+    private sealed record UsuarioRow(
         Guid IdUsuario,
         Guid IdEmpresa,
+        string NmApelidoEmpresa,
         string NmUsuario,
         string DsEmailUsuario,
-        string NrDdiUsuario,
-        string NrDddUsuario,
-        string NrTelefoneMovelUsuario,
+        string? NrDdiUsuario,
+        string? NrDddUsuario,
+        string? NrTelefoneMovelUsuario,
         string DsRoleUsuario,
         bool IsActiveUsuario
     );
-    private sealed record UsuarioUpdatedRow(
-        Guid IdUsuario,
-        Guid IdEmpresa,
-        string NmUsuario,
-        string DsEmailUsuario,
-        string NrDdiUsuario,
-        string NrDddUsuario,
-        string NrTelefoneMovelUsuario,
-        string DsRoleUsuario,
-        bool IsActiveUsuario
-    );
-    private sealed record UsuarioDeleteTargetRow(
-        Guid IdUsuario,
-        Guid IdEmpresa,
-        string? DsRoleUsuario
-    );
 
-    private static readonly HashSet<string> AllowedRoles = new(StringComparer.OrdinalIgnoreCase)
-    {
-        "superadmin",
-        "admin",
-        "master",
-        "user"
-    };
+    private sealed record UsuarioRepoLinkRow(Guid IdUsuario, Guid IdRepositorio);
 
-    /// <summary>
-    /// Registra as rotas de listagem, criação, atualização e exclusão de usuários.
-    /// </summary>
     public static IEndpointRouteBuilder MapUsuarioEndpoints(this IEndpointRouteBuilder app)
     {
         var group = app.MapGroup("/api/usuarios")
             .WithTags("Usuários")
             .RequireAuthorization("AdminPolicy");
 
-        // GET /api/usuarios — lista todos os usuários para SuperAdmin ou apenas os da empresa do token JWT.
         group.MapGet("/", async (
             ClaimsPrincipal user,
             DbConnectionFactory db,
             CancellationToken ct) =>
         {
-            if (!user.TryGetEmpresaId(out var idEmpresa) || idEmpresa == Guid.Empty)
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
                 return Results.Unauthorized();
 
             var isSuperAdmin = user.IsSuperAdmin();
-
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            const string sqlAll = """
+            const string sql = """
                 SELECT
                     u.id_usuario                      AS IdUsuario,
                     u.id_empresa                      AS IdEmpresa,
-                    COALESCE(e.nm_apelido_empresa, '') AS NmApelidoEmpresa,
+                    e.nm_apelido_empresa              AS NmApelidoEmpresa,
                     u.nm_usuario                      AS NmUsuario,
                     u.ds_email_usuario                AS DsEmailUsuario,
-                    COALESCE(u.nr_ddi_usuario, '')    AS NrDdiUsuario,
-                    COALESCE(u.nr_ddd_usuario, '')    AS NrDddUsuario,
-                    COALESCE(u.nr_telefone_movel_usuario, '') AS NrTelefoneMovelUsuario,
+                    u.nr_ddi_usuario                  AS NrDdiUsuario,
+                    u.nr_ddd_usuario                  AS NrDddUsuario,
+                    u.nr_telefone_movel_usuario       AS NrTelefoneMovelUsuario,
                     u.ds_role_usuario                 AS DsRoleUsuario,
                     u.is_active_usuario               AS IsActiveUsuario
                 FROM tb_usuarios u
-                LEFT JOIN tb_empresas e ON e.id_empresa = u.id_empresa
-                ORDER BY e.nm_apelido_empresa ASC NULLS LAST, u.nm_usuario ASC;
-                """;
-
-            const string sqlByTenant = """
-                SELECT
-                    u.id_usuario                      AS IdUsuario,
-                    u.id_empresa                      AS IdEmpresa,
-                    COALESCE(e.nm_apelido_empresa, '') AS NmApelidoEmpresa,
-                    u.nm_usuario                      AS NmUsuario,
-                    u.ds_email_usuario                AS DsEmailUsuario,
-                    COALESCE(u.nr_ddi_usuario, '')    AS NrDdiUsuario,
-                    COALESCE(u.nr_ddd_usuario, '')    AS NrDddUsuario,
-                    COALESCE(u.nr_telefone_movel_usuario, '') AS NrTelefoneMovelUsuario,
-                    u.ds_role_usuario                 AS DsRoleUsuario,
-                    u.is_active_usuario               AS IsActiveUsuario
-                FROM tb_usuarios u
-                LEFT JOIN tb_empresas e ON e.id_empresa = u.id_empresa
-                WHERE u.id_empresa = @IdEmpresa
+                INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
+                WHERE (@IsSuperAdmin OR u.id_empresa = @TokenEmpresaId)
                 ORDER BY u.nm_usuario ASC;
                 """;
 
-            var usuarios = isSuperAdmin
-                ? await conn.QueryAsync<UsuarioResponse>(sqlAll)
-                : await conn.QueryAsync<UsuarioResponse>(sqlByTenant, new { IdEmpresa = idEmpresa });
+            var rows = (await conn.QueryAsync<UsuarioRow>(
+                new CommandDefinition(sql, new { IsSuperAdmin = isSuperAdmin, TokenEmpresaId = tokenEmpresaId }, cancellationToken: ct)))
+                .ToList();
 
-            return Results.Ok(usuarios);
-        })
-        .WithSummary("Lista todos os usuários para SuperAdmin ou apenas os usuários da empresa do token JWT")
-        .Produces<IEnumerable<UsuarioResponse>>(StatusCodes.Status200OK)
-        .Produces(StatusCodes.Status401Unauthorized)
-        .Produces(StatusCodes.Status403Forbidden);
+            var ids = rows.Select(r => r.IdUsuario).ToArray();
+            var linksByUser = new Dictionary<Guid, List<Guid>>();
 
-        // POST /api/usuarios — cadastra um novo usuário com validação obrigatória de DDI, DDD e telefone móvel.
+            if (ids.Length > 0)
+            {
+                const string linksSql = """
+                    SELECT
+                        id_usuario                  AS IdUsuario,
+                        id_configuracao_repositorio AS IdRepositorio
+                    FROM tb_usuarios_repositorios
+                    WHERE id_usuario = ANY(@Ids);
+                    """;
+
+                var links = await conn.QueryAsync<UsuarioRepoLinkRow>(
+                    new CommandDefinition(linksSql, new { Ids = ids }, cancellationToken: ct));
+
+                foreach (var link in links)
+                {
+                    if (!linksByUser.TryGetValue(link.IdUsuario, out var list))
+                    {
+                        list = [];
+                        linksByUser[link.IdUsuario] = list;
+                    }
+                    list.Add(link.IdRepositorio);
+                }
+            }
+
+            var result = rows.Select(r => new UsuarioResponse(
+                IdUsuario: r.IdUsuario,
+                IdEmpresa: r.IdEmpresa,
+                NmApelidoEmpresa: r.NmApelidoEmpresa,
+                NmUsuario: r.NmUsuario,
+                DsEmailUsuario: r.DsEmailUsuario,
+                NrDdiUsuario: r.NrDdiUsuario ?? string.Empty,
+                NrDddUsuario: r.NrDddUsuario ?? string.Empty,
+                NrTelefoneMovelUsuario: r.NrTelefoneMovelUsuario ?? string.Empty,
+                DsRoleUsuario: r.DsRoleUsuario,
+                IsActiveUsuario: r.IsActiveUsuario,
+                IdsRepositorios: linksByUser.TryGetValue(r.IdUsuario, out var repos) ? repos : []
+            ));
+
+            return Results.Ok(result);
+        });
+
         group.MapPost("/", async (
             [FromBody] UsuarioCreateRequest req,
             ClaimsPrincipal user,
             DbConnectionFactory db,
             CancellationToken ct) =>
         {
-            if (!user.TryGetEmpresaId(out var idEmpresa) || idEmpresa == Guid.Empty)
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
                 return Results.Unauthorized();
 
-            var (validationError, normalizedRole, cleanDdi, cleanDdd, cleanTelefone) = ValidateUsuarioFields(
-                req.NmUsuario,
-                req.DsEmailUsuario,
-                req.NrDdiUsuario,
-                req.NrDddUsuario,
-                req.NrTelefoneMovelUsuario,
-                req.DsRoleUsuario);
+            if (string.IsNullOrWhiteSpace(req.NmUsuario))
+                return Results.BadRequest(new { error = "Nome do usuário é obrigatório." });
 
-            if (validationError is not null)
-                return Results.BadRequest(new { error = validationError });
-
-            if (normalizedRole == "superadmin" && !user.IsSuperAdmin())
-                return Results.Forbid();
+            if (string.IsNullOrWhiteSpace(req.DsEmailUsuario))
+                return Results.BadRequest(new { error = "E-mail do usuário é obrigatório." });
 
             if (string.IsNullOrWhiteSpace(req.DsPasswordUsuario))
-                return Results.BadRequest(new { error = "Senha é obrigatória no cadastro de usuário." });
+                return Results.BadRequest(new { error = "Senha do usuário é obrigatória." });
 
-            var apelidoSolicitado = req.NmApelidoEmpresa?.Trim().ToLowerInvariant();
-            Guid targetEmpresaId;
-            string targetApelidoEmpresa;
+            var role = (req.DsRoleUsuario ?? "user").Trim().ToLowerInvariant();
+            var isSuperAdmin = user.IsSuperAdmin();
+
+            if (role == "superadmin" && !isSuperAdmin)
+                return Results.Forbid();
+
+            var repoIds = (req.IdsRepositorios ?? []).Where(g => g != Guid.Empty).Distinct().ToArray();
+            if (role != "superadmin" && repoIds.Length == 0)
+                return Results.BadRequest(new { error = "Selecione ao menos um repositório para o usuário." });
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            if (!string.IsNullOrWhiteSpace(apelidoSolicitado))
+            EmpresaAlvoRow? empresaAlvo;
+            if (isSuperAdmin && !string.IsNullOrWhiteSpace(req.NmApelidoEmpresa))
             {
-                const string empresaSql = """
-                    SELECT
-                        id_empresa         AS IdEmpresa,
-                        nm_apelido_empresa AS NmApelidoEmpresa,
-                        is_active_empresa  AS IsActiveEmpresa
+                const string empSql = """
+                    SELECT id_empresa AS IdEmpresa, nm_apelido_empresa AS NmApelidoEmpresa, is_active_empresa AS IsActiveEmpresa
                     FROM tb_empresas
-                    WHERE LOWER(nm_apelido_empresa) = @Apelido
+                    WHERE LOWER(nm_apelido_empresa) = LOWER(@Apelido)
                     LIMIT 1;
                     """;
 
-                var empresaRow = await conn.QueryFirstOrDefaultAsync<EmpresaAlvoRow>(
-                    empresaSql,
-                    new { Apelido = apelidoSolicitado });
-
-                if (empresaRow is null)
-                    return Results.BadRequest(new { error = "Empresa informada não encontrada." });
-
-                if (!empresaRow.IsActiveEmpresa)
-                    return Results.BadRequest(new { error = "Empresa informada está inativa." });
-
-                if (empresaRow.IdEmpresa != idEmpresa && !user.IsSuperAdmin())
-                    return Results.Forbid();
-
-                targetEmpresaId = empresaRow.IdEmpresa;
-                targetApelidoEmpresa = empresaRow.NmApelidoEmpresa;
+                empresaAlvo = await conn.QueryFirstOrDefaultAsync<EmpresaAlvoRow>(
+                    new CommandDefinition(empSql, new { Apelido = req.NmApelidoEmpresa.Trim() }, cancellationToken: ct));
             }
             else
             {
-                const string tokenEmpresaSql = """
-                    SELECT
-                        id_empresa         AS IdEmpresa,
-                        nm_apelido_empresa AS NmApelidoEmpresa
+                const string empSql = """
+                    SELECT id_empresa AS IdEmpresa, nm_apelido_empresa AS NmApelidoEmpresa, is_active_empresa AS IsActiveEmpresa
                     FROM tb_empresas
                     WHERE id_empresa = @IdEmpresa
                     LIMIT 1;
                     """;
 
-                var currentEmpresa = await conn.QueryFirstOrDefaultAsync<EmpresaTokenRow>(
-                    tokenEmpresaSql,
-                    new { IdEmpresa = idEmpresa });
-
-                if (currentEmpresa is null)
-                    return Results.BadRequest(new { error = "Empresa do token não encontrada." });
-
-                targetEmpresaId = currentEmpresa.IdEmpresa;
-                targetApelidoEmpresa = currentEmpresa.NmApelidoEmpresa;
+                empresaAlvo = await conn.QueryFirstOrDefaultAsync<EmpresaAlvoRow>(
+                    new CommandDefinition(empSql, new { IdEmpresa = tokenEmpresaId }, cancellationToken: ct));
             }
 
-            var nmUsuario = req.NmUsuario!.Trim();
-            var dsEmail = req.DsEmailUsuario!.Trim().ToLowerInvariant();
+            if (empresaAlvo is null)
+                return Results.BadRequest(new { error = "Empresa não encontrada." });
+
+            if (repoIds.Length > 0)
+            {
+                const string validReposSql = """
+                    SELECT COUNT(*)
+                    FROM tb_configuracoes_repositorio
+                    WHERE id_empresa = @IdEmpresa
+                      AND id_configuracao_repositorio = ANY(@Ids);
+                    """;
+
+                var validCount = await conn.ExecuteScalarAsync<int>(
+                    new CommandDefinition(validReposSql, new { IdEmpresa = empresaAlvo.IdEmpresa, Ids = repoIds }, cancellationToken: ct));
+
+                if (validCount != repoIds.Length)
+                    return Results.BadRequest(new { error = "Um ou mais repositórios não pertencem à empresa selecionada." });
+            }
+
             var passwordHash = BCrypt.Net.BCrypt.HashPassword(req.DsPasswordUsuario, workFactor: 11);
 
-            const string duplicateSql = """
-                SELECT 1
-                FROM tb_usuarios
-                WHERE LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
-                LIMIT 1;
-                """;
-
-            var exists = await conn.ExecuteScalarAsync<int?>(duplicateSql, new
-            {
-                DsEmailUsuario = dsEmail
-            });
-
-            if (exists.HasValue)
-                return Results.Conflict(new { error = "Já existe um usuário cadastrado com este e-mail." });
-
-            var idUsuario = Guid.NewGuid();
+            await using var tx = await conn.BeginTransactionAsync(ct);
 
             const string insertSql = """
                 INSERT INTO tb_usuarios (
-                    id_usuario,
                     id_empresa,
                     nm_usuario,
                     ds_email_usuario,
@@ -236,7 +201,6 @@ public static class UsuarioEndpoints
                     is_active_usuario
                 )
                 VALUES (
-                    @IdUsuario,
                     @IdEmpresa,
                     @NmUsuario,
                     @DsEmailUsuario,
@@ -247,55 +211,61 @@ public static class UsuarioEndpoints
                     @DsRoleUsuario,
                     @IsActiveUsuario
                 )
-                RETURNING
-                    id_usuario                AS IdUsuario,
-                    id_empresa                AS IdEmpresa,
-                    nm_usuario                AS NmUsuario,
-                    ds_email_usuario          AS DsEmailUsuario,
-                    nr_ddi_usuario            AS NrDdiUsuario,
-                    nr_ddd_usuario            AS NrDddUsuario,
-                    nr_telefone_movel_usuario AS NrTelefoneMovelUsuario,
-                    ds_role_usuario           AS DsRoleUsuario,
-                    is_active_usuario         AS IsActiveUsuario;
+                RETURNING id_usuario;
                 """;
 
-            var insertedRow = await conn.QuerySingleAsync<UsuarioInsertedRow>(insertSql, new
+            var idUsuario = await conn.ExecuteScalarAsync<Guid>(new CommandDefinition(
+                insertSql,
+                new
+                {
+                    IdEmpresa = empresaAlvo.IdEmpresa,
+                    NmUsuario = req.NmUsuario.Trim(),
+                    DsEmailUsuario = req.DsEmailUsuario.Trim(),
+                    NrDdiUsuario = req.NrDdiUsuario?.Trim(),
+                    NrDddUsuario = req.NrDddUsuario?.Trim(),
+                    NrTelefoneMovelUsuario = req.NrTelefoneMovelUsuario?.Trim(),
+                    DsPasswordUsuario = passwordHash,
+                    DsRoleUsuario = role,
+                    IsActiveUsuario = req.IsActiveUsuario
+                },
+                transaction: tx,
+                cancellationToken: ct));
+
+            if (role != "superadmin" && repoIds.Length > 0)
             {
-                IdUsuario = idUsuario,
-                IdEmpresa = targetEmpresaId,
-                NmUsuario = nmUsuario,
-                DsEmailUsuario = dsEmail,
-                NrDdiUsuario = cleanDdi,
-                NrDddUsuario = cleanDdd,
-                NrTelefoneMovelUsuario = cleanTelefone,
-                DsPasswordUsuario = passwordHash,
-                DsRoleUsuario = normalizedRole,
-                req.IsActiveUsuario
-            });
+                const string linkSql = """
+                    INSERT INTO tb_usuarios_repositorios (id_usuario, id_configuracao_repositorio)
+                    VALUES (@IdUsuario, @IdRepositorio)
+                    ON CONFLICT DO NOTHING;
+                    """;
 
-            var created = new UsuarioResponse(
-                IdUsuario: insertedRow.IdUsuario,
-                IdEmpresa: insertedRow.IdEmpresa,
-                NmApelidoEmpresa: targetApelidoEmpresa,
-                NmUsuario: insertedRow.NmUsuario,
-                DsEmailUsuario: insertedRow.DsEmailUsuario,
-                NrDdiUsuario: insertedRow.NrDdiUsuario,
-                NrDddUsuario: insertedRow.NrDddUsuario,
-                NrTelefoneMovelUsuario: insertedRow.NrTelefoneMovelUsuario,
-                DsRoleUsuario: insertedRow.DsRoleUsuario,
-                IsActiveUsuario: insertedRow.IsActiveUsuario
-            );
+                foreach (var repoId in repoIds)
+                {
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        linkSql,
+                        new { IdUsuario = idUsuario, IdRepositorio = repoId },
+                        transaction: tx,
+                        cancellationToken: ct));
+                }
+            }
 
-            return Results.Created($"/api/usuarios/{created.IdUsuario}", created);
-        })
-        .WithSummary("Cadastra um usuário na empresa selecionada ou na empresa do token JWT")
-        .Produces<UsuarioResponse>(StatusCodes.Status201Created)
-        .Produces(StatusCodes.Status400BadRequest)
-        .Produces(StatusCodes.Status401Unauthorized)
-        .Produces(StatusCodes.Status403Forbidden)
-        .Produces(StatusCodes.Status409Conflict);
+            await tx.CommitAsync(ct);
 
-        // PUT /api/usuarios/{id:guid} — atualiza dados cadastrais e DDI/DDD/telefone móvel do usuário.
+            return Results.Ok(new UsuarioResponse(
+                IdUsuario: idUsuario,
+                IdEmpresa: empresaAlvo.IdEmpresa,
+                NmApelidoEmpresa: empresaAlvo.NmApelidoEmpresa,
+                NmUsuario: req.NmUsuario.Trim(),
+                DsEmailUsuario: req.DsEmailUsuario.Trim(),
+                NrDdiUsuario: req.NrDdiUsuario?.Trim() ?? string.Empty,
+                NrDddUsuario: req.NrDddUsuario?.Trim() ?? string.Empty,
+                NrTelefoneMovelUsuario: req.NrTelefoneMovelUsuario?.Trim() ?? string.Empty,
+                DsRoleUsuario: role,
+                IsActiveUsuario: req.IsActiveUsuario,
+                IdsRepositorios: role == "superadmin" ? [] : repoIds
+            ));
+        });
+
         group.MapPut("/{id:guid}", async (
             Guid id,
             [FromBody] UsuarioUpdateRequest req,
@@ -303,69 +273,73 @@ public static class UsuarioEndpoints
             DbConnectionFactory db,
             CancellationToken ct) =>
         {
-            if (!user.TryGetEmpresaId(out var idEmpresa) || idEmpresa == Guid.Empty)
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
                 return Results.Unauthorized();
 
-            var (validationError, normalizedRole, cleanDdi, cleanDdd, cleanTelefone) = ValidateUsuarioFields(
-                req.NmUsuario,
-                req.DsEmailUsuario,
-                req.NrDdiUsuario,
-                req.NrDddUsuario,
-                req.NrTelefoneMovelUsuario,
-                req.DsRoleUsuario);
+            if (string.IsNullOrWhiteSpace(req.NmUsuario))
+                return Results.BadRequest(new { error = "Nome do usuário é obrigatório." });
 
-            if (validationError is not null)
-                return Results.BadRequest(new { error = validationError });
+            if (string.IsNullOrWhiteSpace(req.DsEmailUsuario))
+                return Results.BadRequest(new { error = "E-mail do usuário é obrigatório." });
 
-            if (normalizedRole == "superadmin" && !user.IsSuperAdmin())
+            var role = (req.DsRoleUsuario ?? "user").Trim().ToLowerInvariant();
+            var isSuperAdmin = user.IsSuperAdmin();
+
+            if (role == "superadmin" && !isSuperAdmin)
                 return Results.Forbid();
 
-            var isSuperAdmin = user.IsSuperAdmin();
-            var nmUsuario = req.NmUsuario!.Trim();
-            var dsEmail = req.DsEmailUsuario!.Trim().ToLowerInvariant();
-            var newPasswordHash = string.IsNullOrWhiteSpace(req.DsPasswordUsuario)
-                ? null
-                : BCrypt.Net.BCrypt.HashPassword(req.DsPasswordUsuario, workFactor: 11);
+            var repoIds = (req.IdsRepositorios ?? []).Where(g => g != Guid.Empty).Distinct().ToArray();
+            if (role != "superadmin" && repoIds.Length == 0)
+                return Results.BadRequest(new { error = "Selecione ao menos um repositório para o usuário." });
 
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            const string currentRoleSql = """
-                SELECT ds_role_usuario
-                FROM tb_usuarios
-                WHERE id_usuario = @IdUsuario
-                  AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
+            const string findSql = """
+                SELECT
+                    u.id_usuario                      AS IdUsuario,
+                    u.id_empresa                      AS IdEmpresa,
+                    e.nm_apelido_empresa              AS NmApelidoEmpresa,
+                    u.nm_usuario                      AS NmUsuario,
+                    u.ds_email_usuario                AS DsEmailUsuario,
+                    u.nr_ddi_usuario                  AS NrDdiUsuario,
+                    u.nr_ddd_usuario                  AS NrDddUsuario,
+                    u.nr_telefone_movel_usuario       AS NrTelefoneMovelUsuario,
+                    u.ds_role_usuario                 AS DsRoleUsuario,
+                    u.is_active_usuario               AS IsActiveUsuario
+                FROM tb_usuarios u
+                INNER JOIN tb_empresas e ON e.id_empresa = u.id_empresa
+                WHERE u.id_usuario = @Id
+                  AND (@IsSuperAdmin OR u.id_empresa = @TokenEmpresaId)
                 LIMIT 1;
                 """;
 
-            var currentRole = await conn.ExecuteScalarAsync<string?>(currentRoleSql, new
-            {
-                IdUsuario = id,
-                IsSuperAdmin = isSuperAdmin,
-                IdEmpresa = idEmpresa
-            });
+            var existing = await conn.QueryFirstOrDefaultAsync<UsuarioRow>(
+                new CommandDefinition(findSql, new { Id = id, IsSuperAdmin = isSuperAdmin, TokenEmpresaId = tokenEmpresaId }, cancellationToken: ct));
 
-            if (currentRole is null)
+            if (existing is null)
                 return Results.NotFound(new { error = "Usuário não encontrado." });
 
-            if (string.Equals(currentRole.Trim(), "superadmin", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
-                return Results.Forbid();
-
-            const string duplicateSql = """
-                SELECT 1
-                FROM tb_usuarios
-                WHERE LOWER(ds_email_usuario) = LOWER(@DsEmailUsuario)
-                  AND id_usuario <> @IdUsuario
-                LIMIT 1;
-                """;
-
-            var duplicate = await conn.ExecuteScalarAsync<int?>(duplicateSql, new
+            if (repoIds.Length > 0)
             {
-                IdUsuario = id,
-                DsEmailUsuario = dsEmail
-            });
+                const string validReposSql = """
+                    SELECT COUNT(*)
+                    FROM tb_configuracoes_repositorio
+                    WHERE id_empresa = @IdEmpresa
+                      AND id_configuracao_repositorio = ANY(@Ids);
+                    """;
 
-            if (duplicate.HasValue)
-                return Results.Conflict(new { error = "Já existe outro usuário cadastrado com este e-mail." });
+                var validCount = await conn.ExecuteScalarAsync<int>(
+                    new CommandDefinition(validReposSql, new { IdEmpresa = existing.IdEmpresa, Ids = repoIds }, cancellationToken: ct));
+
+                if (validCount != repoIds.Length)
+                    return Results.BadRequest(new { error = "Um ou mais repositórios não pertencem à empresa do usuário." });
+            }
+
+            var passwordHash = string.IsNullOrWhiteSpace(req.DsPasswordUsuario)
+                ? null
+                : BCrypt.Net.BCrypt.HashPassword(req.DsPasswordUsuario, workFactor: 11);
+
+            await using var tx = await conn.BeginTransactionAsync(ct);
 
             const string updateSql = """
                 UPDATE tb_usuarios
@@ -378,211 +352,352 @@ public static class UsuarioEndpoints
                     ds_password_usuario       = COALESCE(@DsPasswordUsuario, ds_password_usuario),
                     ds_role_usuario           = @DsRoleUsuario,
                     is_active_usuario         = @IsActiveUsuario
-                WHERE id_usuario = @IdUsuario
-                  AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
-                RETURNING
-                    id_usuario                AS IdUsuario,
-                    id_empresa                AS IdEmpresa,
-                    nm_usuario                AS NmUsuario,
-                    ds_email_usuario          AS DsEmailUsuario,
-                    nr_ddi_usuario            AS NrDdiUsuario,
-                    nr_ddd_usuario            AS NrDddUsuario,
-                    nr_telefone_movel_usuario AS NrTelefoneMovelUsuario,
-                    ds_role_usuario           AS DsRoleUsuario,
-                    is_active_usuario         AS IsActiveUsuario;
+                WHERE id_usuario = @Id;
                 """;
 
-            var updatedRow = await conn.QueryFirstOrDefaultAsync<UsuarioUpdatedRow>(updateSql, new
+            await conn.ExecuteAsync(new CommandDefinition(
+                updateSql,
+                new
+                {
+                    Id = id,
+                    NmUsuario = req.NmUsuario.Trim(),
+                    DsEmailUsuario = req.DsEmailUsuario.Trim(),
+                    NrDdiUsuario = req.NrDdiUsuario?.Trim(),
+                    NrDddUsuario = req.NrDddUsuario?.Trim(),
+                    NrTelefoneMovelUsuario = req.NrTelefoneMovelUsuario?.Trim(),
+                    DsPasswordUsuario = passwordHash,
+                    DsRoleUsuario = role,
+                    IsActiveUsuario = req.IsActiveUsuario
+                },
+                transaction: tx,
+                cancellationToken: ct));
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM tb_usuarios_repositorios WHERE id_usuario = @Id;",
+                new { Id = id },
+                transaction: tx,
+                cancellationToken: ct));
+
+            if (role != "superadmin" && repoIds.Length > 0)
             {
-                IdUsuario = id,
-                IsSuperAdmin = isSuperAdmin,
-                IdEmpresa = idEmpresa,
-                NmUsuario = nmUsuario,
-                DsEmailUsuario = dsEmail,
-                NrDdiUsuario = cleanDdi,
-                NrDddUsuario = cleanDdd,
-                NrTelefoneMovelUsuario = cleanTelefone,
-                DsPasswordUsuario = newPasswordHash,
-                DsRoleUsuario = normalizedRole,
-                req.IsActiveUsuario
-            });
+                const string linkSql = """
+                    INSERT INTO tb_usuarios_repositorios (id_usuario, id_configuracao_repositorio)
+                    VALUES (@IdUsuario, @IdRepositorio)
+                    ON CONFLICT DO NOTHING;
+                    """;
 
-            if (updatedRow is null)
-                return Results.NotFound(new { error = "Usuário não encontrado." });
+                foreach (var repoId in repoIds)
+                {
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        linkSql,
+                        new { IdUsuario = id, IdRepositorio = repoId },
+                        transaction: tx,
+                        cancellationToken: ct));
+                }
+            }
 
-            const string apelidoSql = """
-                SELECT COALESCE(nm_apelido_empresa, '')
-                FROM tb_empresas
-                WHERE id_empresa = @IdEmpresa
-                LIMIT 1;
-                """;
+            await tx.CommitAsync(ct);
 
-            var nmApelidoEmpresa = await conn.ExecuteScalarAsync<string>(
-                apelidoSql,
-                new { IdEmpresa = updatedRow.IdEmpresa }) ?? string.Empty;
+            return Results.Ok(new UsuarioResponse(
+                IdUsuario: id,
+                IdEmpresa: existing.IdEmpresa,
+                NmApelidoEmpresa: existing.NmApelidoEmpresa,
+                NmUsuario: req.NmUsuario.Trim(),
+                DsEmailUsuario: req.DsEmailUsuario.Trim(),
+                NrDdiUsuario: req.NrDdiUsuario?.Trim() ?? string.Empty,
+                NrDddUsuario: req.NrDddUsuario?.Trim() ?? string.Empty,
+                NrTelefoneMovelUsuario: req.NrTelefoneMovelUsuario?.Trim() ?? string.Empty,
+                DsRoleUsuario: role,
+                IsActiveUsuario: req.IsActiveUsuario,
+                IdsRepositorios: role == "superadmin" ? [] : repoIds
+            ));
+        });
 
-            var updated = new UsuarioResponse(
-                IdUsuario: updatedRow.IdUsuario,
-                IdEmpresa: updatedRow.IdEmpresa,
-                NmApelidoEmpresa: nmApelidoEmpresa,
-                NmUsuario: updatedRow.NmUsuario,
-                DsEmailUsuario: updatedRow.DsEmailUsuario,
-                NrDdiUsuario: updatedRow.NrDdiUsuario,
-                NrDddUsuario: updatedRow.NrDddUsuario,
-                NrTelefoneMovelUsuario: updatedRow.NrTelefoneMovelUsuario,
-                DsRoleUsuario: updatedRow.DsRoleUsuario,
-                IsActiveUsuario: updatedRow.IsActiveUsuario
-            );
-
-            return Results.Ok(updated);
-        })
-        .WithSummary("Atualiza um usuário da empresa do token JWT (ou de qualquer empresa para SuperAdmin)")
-        .Produces<UsuarioResponse>(StatusCodes.Status200OK)
-        .Produces(StatusCodes.Status400BadRequest)
-        .Produces(StatusCodes.Status401Unauthorized)
-        .Produces(StatusCodes.Status403Forbidden)
-        .Produces(StatusCodes.Status404NotFound)
-        .Produces(StatusCodes.Status409Conflict);
-
-        // DELETE /api/usuarios/{id:guid} — exclui um usuário respeitando o tenant, permissões e bloqueio de autoexclusão.
         group.MapDelete("/{id:guid}", async (
             Guid id,
             ClaimsPrincipal user,
             DbConnectionFactory db,
             CancellationToken ct) =>
         {
-            if (!user.TryGetEmpresaId(out var idEmpresa) || idEmpresa == Guid.Empty)
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
                 return Results.Unauthorized();
 
             var isSuperAdmin = user.IsSuperAdmin();
-
-            if (user.TryGetUsuarioId(out var currentUsuarioId) && currentUsuarioId == id)
-            {
-                return Results.Conflict(new
-                {
-                    error = "Não é possível excluir o usuário da sessão atual."
-                });
-            }
-
             await using var conn = await db.OpenConnectionAsync(ct);
 
-            const string selectTargetSql = """
-                SELECT
-                    id_usuario      AS IdUsuario,
-                    id_empresa      AS IdEmpresa,
-                    ds_role_usuario AS DsRoleUsuario
-                FROM tb_usuarios
-                WHERE id_usuario = @IdUsuario
-                  AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
-                LIMIT 1;
+            const string deleteSql = """
+                DELETE FROM tb_usuarios
+                WHERE id_usuario = @Id
+                  AND (@IsSuperAdmin OR id_empresa = @TokenEmpresaId)
+                RETURNING id_usuario;
                 """;
 
-            var target = await conn.QueryFirstOrDefaultAsync<UsuarioDeleteTargetRow>(
-                selectTargetSql,
-                new
-                {
-                    IdUsuario = id,
-                    IsSuperAdmin = isSuperAdmin,
-                    IdEmpresa = idEmpresa
-                });
+            var deletedId = await conn.ExecuteScalarAsync<Guid?>(
+                new CommandDefinition(deleteSql, new { Id = id, IsSuperAdmin = isSuperAdmin, TokenEmpresaId = tokenEmpresaId }, cancellationToken: ct));
 
-            if (target is null)
-                return Results.NotFound(new { error = "Usuário não encontrado." });
-
-            if (string.Equals(target.DsRoleUsuario?.Trim(), "superadmin", StringComparison.OrdinalIgnoreCase) && !isSuperAdmin)
-                return Results.Forbid();
-
-            try
-            {
-                const string deleteSql = """
-                    DELETE FROM tb_usuarios
-                    WHERE id_usuario = @IdUsuario
-                      AND (@IsSuperAdmin OR id_empresa = @IdEmpresa)
-                    RETURNING id_usuario;
-                    """;
-
-                var deletedId = await conn.ExecuteScalarAsync<Guid?>(deleteSql, new
-                {
-                    IdUsuario = id,
-                    IsSuperAdmin = isSuperAdmin,
-                    IdEmpresa = idEmpresa
-                });
-
-                return deletedId is null
-                    ? Results.NotFound(new { error = "Usuário não encontrado." })
-                    : Results.Ok(new { deleted = true, id_usuario = deletedId.Value });
-            }
-            catch (System.Data.Common.DbException ex) when (ex.SqlState == "23503")
-            {
-                return Results.Conflict(new
-                {
-                    error = "Não é possível excluir o usuário porque existem registros vinculados a ele."
-                });
-            }
-        })
-        .WithSummary("Exclui um usuário da empresa do token JWT (ou de qualquer empresa para SuperAdmin)")
-        .Produces(StatusCodes.Status200OK)
-        .Produces(StatusCodes.Status401Unauthorized)
-        .Produces(StatusCodes.Status403Forbidden)
-        .Produces(StatusCodes.Status404NotFound)
-        .Produces(StatusCodes.Status409Conflict);
+            return deletedId is null
+                ? Results.NotFound(new { error = "Usuário não encontrado." })
+                : Results.Ok(new { removido = true, id_usuario = deletedId.Value });
+        });
 
         return app;
     }
+}
 
-    /// <summary>
-    /// Valida e normaliza nome, e-mail, DDI, DDD, telefone móvel e perfil do usuário.
-    /// </summary>
-    private static (
-        string? Error,
-        string NormalizedRole,
-        string CleanDdi,
-        string CleanDdd,
-        string CleanTelefone
-    ) ValidateUsuarioFields(
-        string? nmUsuario,
-        string? dsEmailUsuario,
-        string? nrDdiUsuario,
-        string? nrDddUsuario,
-        string? nrTelefoneMovelUsuario,
-        string? dsRoleUsuario)
+public static class UsuarioRepositorioEndpoints
+{
+    private sealed record UsuarioTenantRow(Guid IdUsuario, Guid IdEmpresa);
+
+    public static IEndpointRouteBuilder MapUsuarioRepositorioEndpoints(this IEndpointRouteBuilder app)
     {
-        if (string.IsNullOrWhiteSpace(nmUsuario))
-            return ("Nome do usuário é obrigatório.", string.Empty, string.Empty, string.Empty, string.Empty);
+        var group = app.MapGroup("/api/usuarios/{id:guid}/repositorios")
+            .WithTags("Usuários - Repositórios")
+            .RequireAuthorization("AdminPolicy");
 
-        if (string.IsNullOrWhiteSpace(dsEmailUsuario) || !dsEmailUsuario.Contains('@'))
-            return ("E-mail válido é obrigatório.", string.Empty, string.Empty, string.Empty, string.Empty);
+        group.MapGet("/", async (
+            Guid id,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
+                return Results.Unauthorized();
 
-        var cleanDdi = ExtractDigits(nrDdiUsuario);
-        if (string.IsNullOrEmpty(cleanDdi) || cleanDdi.Length is < 1 or > 3)
-            return ("DDI válido é obrigatório (1 a 3 dígitos).", string.Empty, string.Empty, string.Empty, string.Empty);
+            var isSuperAdmin = user.IsSuperAdmin();
+            await using var conn = await db.OpenConnectionAsync(ct);
 
-        var cleanDdd = ExtractDigits(nrDddUsuario);
-        if (string.IsNullOrEmpty(cleanDdd) || cleanDdd.Length is < 2 or > 3)
-            return ("DDD válido é obrigatório (2 a 3 dígitos).", string.Empty, string.Empty, string.Empty, string.Empty);
+            const string usuarioSql = """
+                SELECT id_usuario AS IdUsuario, id_empresa AS IdEmpresa
+                FROM tb_usuarios
+                WHERE id_usuario = @IdUsuario
+                  AND (@IsSuperAdmin OR id_empresa = @TokenEmpresaId)
+                LIMIT 1;
+                """;
 
-        var cleanTelefone = ExtractDigits(nrTelefoneMovelUsuario);
-        if (string.IsNullOrEmpty(cleanTelefone) || cleanTelefone.Length is < 8 or > 11)
-            return ("Telefone móvel válido é obrigatório (8 a 11 dígitos).", string.Empty, string.Empty, string.Empty, string.Empty);
+            var usuario = await conn.QueryFirstOrDefaultAsync<UsuarioTenantRow>(
+                new CommandDefinition(usuarioSql, new
+                {
+                    IdUsuario = id,
+                    IsSuperAdmin = isSuperAdmin,
+                    TokenEmpresaId = tokenEmpresaId
+                }, cancellationToken: ct));
 
-        var role = string.IsNullOrWhiteSpace(dsRoleUsuario)
-            ? "user"
-            : dsRoleUsuario.Trim().ToLowerInvariant();
+            if (usuario is null)
+                return Results.NotFound(new { error = "Usuário não encontrado." });
 
-        if (!AllowedRoles.Contains(role))
-            return ("Perfil inválido. Valores permitidos: superadmin, admin, master, user.", string.Empty, string.Empty, string.Empty, string.Empty);
+            const string listSql = """
+                SELECT
+                    r.id_configuracao_repositorio AS IdConfiguracaoRepositorio,
+                    r.id_empresa                  AS IdEmpresa,
+                    r.nm_repositorio              AS NmRepositorio,
+                    r.ds_sharepoint_folder_path   AS DsSharepointFolderPath,
+                    r.id_dify_knowledge           AS IdDifyKnowledge,
+                    COALESCE(r.is_ativo, true)    AS IsAtivo,
+                    (ur.id_usuario IS NOT NULL)   AS Vinculado,
+                    ur.dt_vinculo                 AS DtVinculo
+                FROM tb_configuracoes_repositorio r
+                LEFT JOIN tb_usuarios_repositorios ur
+                       ON ur.id_configuracao_repositorio = r.id_configuracao_repositorio
+                      AND ur.id_usuario = @IdUsuario
+                WHERE r.id_empresa = @EmpresaId
+                ORDER BY r.nm_repositorio ASC;
+                """;
 
-        return (null, role, cleanDdi, cleanDdd, cleanTelefone);
-    }
+            var itens = await conn.QueryAsync<UsuarioRepositorioItemResponse>(
+                new CommandDefinition(listSql, new
+                {
+                    IdUsuario = id,
+                    EmpresaId = usuario.IdEmpresa
+                }, cancellationToken: ct));
 
-    /// <summary>
-    /// Extrai apenas caracteres numéricos de uma string.
-    /// </summary>
-    private static string ExtractDigits(string? value)
-    {
-        if (string.IsNullOrWhiteSpace(value))
-            return string.Empty;
+            return Results.Ok(itens);
+        });
 
-        return new string(value.Where(char.IsDigit).ToArray());
+        group.MapPut("/", async (
+            Guid id,
+            [FromBody] UsuarioRepositoriosSyncRequest req,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
+                return Results.Unauthorized();
+
+            var isSuperAdmin = user.IsSuperAdmin();
+            var idsDesejados = (req.IdsRepositorios ?? [])
+                .Where(g => g != Guid.Empty)
+                .Distinct()
+                .ToArray();
+
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            const string usuarioSql = """
+                SELECT id_usuario AS IdUsuario, id_empresa AS IdEmpresa
+                FROM tb_usuarios
+                WHERE id_usuario = @IdUsuario
+                  AND (@IsSuperAdmin OR id_empresa = @TokenEmpresaId)
+                LIMIT 1;
+                """;
+
+            var usuario = await conn.QueryFirstOrDefaultAsync<UsuarioTenantRow>(
+                new CommandDefinition(usuarioSql, new
+                {
+                    IdUsuario = id,
+                    IsSuperAdmin = isSuperAdmin,
+                    TokenEmpresaId = tokenEmpresaId
+                }, cancellationToken: ct));
+
+            if (usuario is null)
+                return Results.NotFound(new { error = "Usuário não encontrado." });
+
+            if (idsDesejados.Length > 0)
+            {
+                const string validReposSql = """
+                    SELECT COUNT(*)
+                    FROM tb_configuracoes_repositorio
+                    WHERE id_empresa = @EmpresaId
+                      AND id_configuracao_repositorio = ANY(@Ids);
+                    """;
+
+                var validCount = await conn.ExecuteScalarAsync<int>(
+                    new CommandDefinition(validReposSql, new
+                    {
+                        EmpresaId = usuario.IdEmpresa,
+                        Ids = idsDesejados
+                    }, cancellationToken: ct));
+
+                if (validCount != idsDesejados.Length)
+                {
+                    return Results.BadRequest(new
+                    {
+                        error = "Um ou mais repositórios informados não existem ou não pertencem à empresa do usuário."
+                    });
+                }
+            }
+
+            await using var tx = await conn.BeginTransactionAsync(ct);
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                "DELETE FROM tb_usuarios_repositorios WHERE id_usuario = @IdUsuario;",
+                new { IdUsuario = id },
+                transaction: tx,
+                cancellationToken: ct));
+
+            if (idsDesejados.Length > 0)
+            {
+                const string insertSql = """
+                    INSERT INTO tb_usuarios_repositorios (id_usuario, id_configuracao_repositorio)
+                    VALUES (@IdUsuario, @IdRepositorio)
+                    ON CONFLICT DO NOTHING;
+                    """;
+
+                foreach (var repoId in idsDesejados)
+                {
+                    await conn.ExecuteAsync(new CommandDefinition(
+                        insertSql,
+                        new { IdUsuario = id, IdRepositorio = repoId },
+                        transaction: tx,
+                        cancellationToken: ct));
+                }
+            }
+
+            await tx.CommitAsync(ct);
+
+            return Results.Ok(new
+            {
+                id_usuario = id,
+                total_vinculados = idsDesejados.Length,
+                ids_repositorios = idsDesejados
+            });
+        });
+
+        group.MapPost("/{repositorioId:guid}", async (
+            Guid id,
+            Guid repositorioId,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
+                return Results.Unauthorized();
+
+            var isSuperAdmin = user.IsSuperAdmin();
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            const string checkSql = """
+                SELECT 1
+                FROM tb_usuarios u
+                INNER JOIN tb_configuracoes_repositorio r
+                        ON r.id_empresa = u.id_empresa
+                WHERE u.id_usuario = @UsuarioId
+                  AND r.id_configuracao_repositorio = @RepositorioId
+                  AND (@IsSuperAdmin OR u.id_empresa = @TokenEmpresaId)
+                LIMIT 1;
+                """;
+
+            var ok = await conn.ExecuteScalarAsync<int?>(
+                new CommandDefinition(checkSql, new
+                {
+                    UsuarioId = id,
+                    RepositorioId = repositorioId,
+                    IsSuperAdmin = isSuperAdmin,
+                    TokenEmpresaId = tokenEmpresaId
+                }, cancellationToken: ct));
+
+            if (ok is null)
+                return Results.NotFound(new { error = "Usuário ou repositório não encontrado para a mesma empresa." });
+
+            const string insertSql = """
+                INSERT INTO tb_usuarios_repositorios (id_usuario, id_configuracao_repositorio)
+                VALUES (@UsuarioId, @RepositorioId)
+                ON CONFLICT DO NOTHING;
+                """;
+
+            await conn.ExecuteAsync(new CommandDefinition(
+                insertSql,
+                new { UsuarioId = id, RepositorioId = repositorioId },
+                cancellationToken: ct));
+
+            return Results.Ok(new { vinculado = true, id_usuario = id, id_configuracao_repositorio = repositorioId });
+        });
+
+        group.MapDelete("/{repositorioId:guid}", async (
+            Guid id,
+            Guid repositorioId,
+            ClaimsPrincipal user,
+            DbConnectionFactory db,
+            CancellationToken ct) =>
+        {
+            if (!user.TryGetEmpresaId(out var tokenEmpresaId) || tokenEmpresaId == Guid.Empty)
+                return Results.Unauthorized();
+
+            var isSuperAdmin = user.IsSuperAdmin();
+            await using var conn = await db.OpenConnectionAsync(ct);
+
+            const string deleteSql = """
+                DELETE FROM tb_usuarios_repositorios ur
+                USING tb_usuarios u
+                WHERE ur.id_usuario = u.id_usuario
+                  AND ur.id_usuario = @UsuarioId
+                  AND ur.id_configuracao_repositorio = @RepositorioId
+                  AND (@IsSuperAdmin OR u.id_empresa = @TokenEmpresaId)
+                RETURNING ur.id_configuracao_repositorio;
+                """;
+
+            var removed = await conn.ExecuteScalarAsync<Guid?>(
+                new CommandDefinition(deleteSql, new
+                {
+                    UsuarioId = id,
+                    RepositorioId = repositorioId,
+                    IsSuperAdmin = isSuperAdmin,
+                    TokenEmpresaId = tokenEmpresaId
+                }, cancellationToken: ct));
+
+            return removed is null
+                ? Results.NotFound(new { error = "Vínculo não encontrado." })
+                : Results.Ok(new { removido = true, id_usuario = id, id_configuracao_repositorio = removed.Value });
+        });
+
+        return app;
     }
 }

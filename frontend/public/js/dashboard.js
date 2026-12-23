@@ -17,6 +17,7 @@ const state = {
   usuarios: [],
   empresas: [],
   repositorios: [],
+  repositoriosPorEmpresa: {},
   configuracaoAtual: null,
   sharepointToken: null,
   sharepointSites: [],
@@ -98,6 +99,11 @@ const els = {
   uSenha: document.getElementById("uSenha"),
   uSenhaHint: document.getElementById("uSenhaHint"),
   uRole: document.getElementById("uRole"),
+  uRepositoriosSection: document.getElementById("uRepositoriosSection"),
+  uRepositoriosSuperAdminNote: document.getElementById("uRepositoriosSuperAdminNote"),
+  uRepositoriosBox: document.getElementById("uRepositoriosBox"),
+  uRepositoriosList: document.getElementById("uRepositoriosList"),
+  uRepositoriosHint: document.getElementById("uRepositoriosHint"),
   uAtivo: document.getElementById("uAtivo"),
 
   deleteUsuarioModalBackdrop: document.getElementById("deleteUsuarioModalBackdrop"),
@@ -317,34 +323,34 @@ function isValidCnpj(value) {
 // DDI + Bandeiras
 const FALLBACK_DDI_COUNTRIES = [
   { code: "+55", iso2: "br", country: "Brasil" },
-  { code: "+1", iso2: "us", country: "Estados Unidos" },
-  { code: "+1", iso2: "ca", country: "Canadá" },
-  { code: "+351", iso2: "pt", country: "Portugal" },
-  { code: "+54", iso2: "ar", country: "Argentina" },
-  { code: "+598", iso2: "uy", country: "Uruguai" },
-  { code: "+595", iso2: "py", country: "Paraguai" },
-  { code: "+56", iso2: "cl", country: "Chile" },
-  { code: "+57", iso2: "co", country: "Colômbia" },
-  { code: "+51", iso2: "pe", country: "Peru" },
-  { code: "+591", iso2: "bo", country: "Bolívia" },
-  { code: "+593", iso2: "ec", country: "Equador" },
-  { code: "+58", iso2: "ve", country: "Venezuela" },
-  { code: "+52", iso2: "mx", country: "México" },
-  { code: "+34", iso2: "es", country: "Espanha" },
-  { code: "+33", iso2: "fr", country: "França" },
-  { code: "+39", iso2: "it", country: "Itália" },
   { code: "+49", iso2: "de", country: "Alemanha" },
+  { code: "+244", iso2: "ao", country: "Angola" },
+  { code: "+54", iso2: "ar", country: "Argentina" },
+  { code: "+61", iso2: "au", country: "Austrália" },
+  { code: "+32", iso2: "be", country: "Bélgica" },
+  { code: "+591", iso2: "bo", country: "Bolívia" },
+  { code: "+1", iso2: "ca", country: "Canadá" },
+  { code: "+56", iso2: "cl", country: "Chile" },
+  { code: "+86", iso2: "cn", country: "China" },
+  { code: "+57", iso2: "co", country: "Colômbia" },
+  { code: "+82", iso2: "kr", country: "Coreia do Sul" },
+  { code: "+593", iso2: "ec", country: "Equador" },
+  { code: "+34", iso2: "es", country: "Espanha" },
+  { code: "+1", iso2: "us", country: "Estados Unidos" },
+  { code: "+33", iso2: "fr", country: "França" },
+  { code: "+353", iso2: "ie", country: "Irlanda" },
+  { code: "+39", iso2: "it", country: "Itália" },
+  { code: "+81", iso2: "jp", country: "Japão" },
+  { code: "+52", iso2: "mx", country: "México" },
+  { code: "+258", iso2: "mz", country: "Moçambique" },
+  { code: "+31", iso2: "nl", country: "Países Baixos" },
+  { code: "+595", iso2: "py", country: "Paraguai" },
+  { code: "+51", iso2: "pe", country: "Peru" },
+  { code: "+351", iso2: "pt", country: "Portugal" },
   { code: "+44", iso2: "gb", country: "Reino Unido" },
   { code: "+41", iso2: "ch", country: "Suíça" },
-  { code: "+31", iso2: "nl", country: "Países Baixos" },
-  { code: "+32", iso2: "be", country: "Bélgica" },
-  { code: "+353", iso2: "ie", country: "Irlanda" },
-  { code: "+81", iso2: "jp", country: "Japão" },
-  { code: "+82", iso2: "kr", country: "Coreia do Sul" },
-  { code: "+86", iso2: "cn", country: "China" },
-  { code: "+61", iso2: "au", country: "Austrália" },
-  { code: "+244", iso2: "ao", country: "Angola" },
-  { code: "+258", iso2: "mz", country: "Moçambique" }
+  { code: "+598", iso2: "uy", country: "Uruguai" },
+  { code: "+58", iso2: "ve", country: "Venezuela" }
 ];
 
 let ddiCountriesCache = null;
@@ -558,9 +564,9 @@ async function initDdiPicker(selectedDdi = "+55") {
 }
 
 function createUsuarioTelefoneCell(usuario) {
-  const ddi = normalizeDialCode(usuario?.nr_ddi ?? usuario?.nrDdi ?? "");
-  const ddd = String(usuario?.nr_ddd ?? usuario?.nrDdd ?? "").replace(/\D/g, "").trim();
-  const numero = String(usuario?.nr_telefone_movel ?? usuario?.nrTelefoneMovel ?? "").trim();
+  const ddi = normalizeDialCode(usuario?.nr_ddi_usuario ?? "");
+  const ddd = String(usuario?.nr_ddd_usuario ?? "").replace(/\D/g, "").trim();
+  const numero = String(usuario?.nr_telefone_movel_usuario ?? "").trim();
 
   const td = document.createElement("td");
   if (!ddi && !ddd && !numero) {
@@ -609,10 +615,7 @@ function sanitizeApelido(value) {
 }
 
 function getEmpresaRepositorio(empresa) {
-  const raw =
-    empresa?.ds_repositorio_arquivos ??
-    empresa?.DsRepositorioArquivos ??
-    "";
+  const raw = empresa?.ds_repositorio_arquivos ?? "";
   return String(raw || "").trim();
 }
 
@@ -726,7 +729,6 @@ function normalizeConfigStatus(cfg) {
 
   const raw =
     cfg.ds_status_conexao ??
-    cfg.DsStatusConexao ??
     cfg.status ??
     cfg.state ??
     cfg.instance?.state ??
@@ -808,7 +810,6 @@ function renderConfiguracaoSummary(cfg = null) {
   if (elInstancia) {
     elInstancia.textContent =
       activeCfg?.nm_instancia_evolution ??
-      activeCfg?.NmInstanciaEvolution ??
       empresa?.nm_apelido_empresa ??
       "-";
   }
@@ -820,7 +821,6 @@ function renderConfiguracaoSummary(cfg = null) {
   if (elIntegracao) {
     elIntegracao.textContent =
       activeCfg?.ds_integracao ??
-      activeCfg?.DsIntegracao ??
       "WHATSAPP-BAILEYS";
   }
 
@@ -882,98 +882,20 @@ function getEffectiveSharePointSiteId() {
 function normalizeRepositorioItem(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
-  const id = String(
-    raw.id_configuracao_repositorio ??
-      raw.idConfiguracaoRepositorio ??
-      raw.IdConfiguracaoRepositorio ??
-      ""
-  ).trim();
-
-  const nmRepositorio = String(
-    raw.nm_repositorio ??
-      raw.nmRepositorio ??
-      raw.NmRepositorio ??
-      ""
-  ).trim();
-
-  const azureTenantId = String(
-    raw.cd_azure_tenant_id ??
-      raw.cdAzureTenantId ??
-      raw.CdAzureTenantId ??
-      ""
-  ).trim();
-
-  const azureClientId = String(
-    raw.id_azure_client ??
-      raw.idAzureClient ??
-      raw.IdAzureClient ??
-      ""
-  ).trim();
-
-  const azureScope = String(
-    raw.id_azure_scope ??
-      raw.idAzureScope ??
-      raw.IdAzureScope ??
-      ""
-  ).trim();
-
-  const hasAzureClientSecret = Boolean(
-    raw.has_azure_client_secret ??
-      raw.hasAzureClientSecret ??
-      raw.HasAzureClientSecret ??
-      false
-  );
-
-  const sharepointSiteId = String(
-    raw.ds_sharepoint_hostname ??
-      raw.dsSharepointHostname ??
-      raw.DsSharepointHostname ??
-      ""
-  ).trim();
-
-  const sharepointSite = String(
-    raw.ds_sharepoint_site ??
-      raw.dsSharepointSite ??
-      raw.DsSharepointSite ??
-      ""
-  ).trim();
-
-  const sharepointDriveId = String(
-    raw.ds_sharepoint_drive_id ??
-      raw.dsSharepointDriveId ??
-      raw.DsSharepointDriveId ??
-      ""
-  ).trim();
-
-  const sharepointFolderId = String(
-    raw.ds_sharepoint_folder_id ??
-      raw.dsSharepointFolderId ??
-      raw.DsSharepointFolderId ??
-      ""
-  ).trim();
-
-  const sharepointFolderPath = String(
-    raw.ds_sharepoint_folder_path ??
-      raw.dsSharepointFolderPath ??
-      raw.DsSharepointFolderPath ??
-      ""
-  ).trim();
-
-  const difyKnowledgeId = String(
-    raw.id_dify_knowledge ??
-      raw.idDifyKnowledge ??
-      raw.IdDifyKnowledge ??
-      ""
-  ).trim();
-
-  const isAtivo =
-    raw.is_ativo !== undefined
-      ? Boolean(raw.is_ativo)
-      : raw.isAtivo !== undefined
-        ? Boolean(raw.isAtivo)
-        : raw.IsAtivo !== undefined
-          ? Boolean(raw.IsAtivo)
-          : true;
+  const id = String(raw.id_configuracao_repositorio ?? "").trim();
+  const idEmpresa = String(raw.id_empresa ?? "").trim();
+  const nmRepositorio = String(raw.nm_repositorio ?? "").trim();
+  const azureTenantId = String(raw.cd_azure_tenant_id ?? "").trim();
+  const azureClientId = String(raw.id_azure_client ?? "").trim();
+  const azureScope = String(raw.id_azure_scope ?? "").trim();
+  const hasAzureClientSecret = Boolean(raw.has_azure_client_secret ?? false);
+  const sharepointSiteId = String(raw.ds_sharepoint_hostname ?? "").trim();
+  const sharepointSite = String(raw.ds_sharepoint_site ?? "").trim();
+  const sharepointDriveId = String(raw.ds_sharepoint_drive_id ?? "").trim();
+  const sharepointFolderId = String(raw.ds_sharepoint_folder_id ?? "").trim();
+  const sharepointFolderPath = String(raw.ds_sharepoint_folder_path ?? "").trim();
+  const difyKnowledgeId = String(raw.id_dify_knowledge ?? "").trim();
+  const isAtivo = raw.is_ativo !== undefined ? Boolean(raw.is_ativo) : true;
 
   const hasRecord = Boolean(
     id ||
@@ -995,6 +917,7 @@ function normalizeRepositorioItem(raw) {
   return {
     ...raw,
     id_configuracao_repositorio: id,
+    id_empresa: idEmpresa,
     nm_repositorio: nmRepositorio,
     cd_azure_tenant_id: azureTenantId,
     id_azure_client: azureClientId,
@@ -1072,6 +995,183 @@ function renderRepositoriosTable() {
   });
 }
 
+// --- Relacionamento Usuário x Repositório (N:N) ---
+function extractUsuarioRepositorioIds(usuario) {
+  if (!usuario || typeof usuario !== "object") return [];
+
+  const rawList =
+    usuario.ids_repositorios ??
+    usuario.idsRepositorios ??
+    usuario.repositorio_ids ??
+    usuario.repositorios_ids ??
+    usuario.repositorios ??
+    [];
+
+  if (!Array.isArray(rawList)) return [];
+
+  return rawList
+    .map((item) => {
+      if (typeof item === "string") return item.trim();
+      if (item && typeof item === "object") {
+        return String(
+          item.id_configuracao_repositorio ??
+            item.idConfiguracaoRepositorio ??
+            item.id ??
+            ""
+        ).trim();
+      }
+      return "";
+    })
+    .filter(Boolean);
+}
+
+function getEmpresaIdByApelido(apelido) {
+  const clean = String(apelido || "").trim().toLowerCase();
+  if (!clean) return "";
+
+  const fromEmpresas = state.empresas.find(
+    (e) => String(e.nm_apelido_empresa || "").trim().toLowerCase() === clean
+  );
+  if (fromEmpresas?.id_empresa) return String(fromEmpresas.id_empresa).trim();
+
+  const currentEmpresa = state.session?.empresa;
+  if (
+    currentEmpresa?.id_empresa &&
+    String(currentEmpresa.nm_apelido_empresa || "").trim().toLowerCase() === clean
+  ) {
+    return String(currentEmpresa.id_empresa).trim();
+  }
+
+  return "";
+}
+
+async function fetchRepositoriosForEmpresa(apelidoEmpresa = "") {
+  const empresaId = getEmpresaIdByApelido(apelidoEmpresa);
+  const cacheKey = empresaId || String(apelidoEmpresa || "").trim().toLowerCase() || "default";
+
+  if (Array.isArray(state.repositoriosPorEmpresa[cacheKey])) {
+    return state.repositoriosPorEmpresa[cacheKey];
+  }
+
+  const queryParams = new URLSearchParams();
+  if (empresaId) queryParams.set("id_empresa", empresaId);
+  queryParams.set("_t", String(Date.now()));
+
+  try {
+    const rawResp = await apiFetch(`/api/configuracao/repositorio?${queryParams.toString()}`, {
+      cache: "no-store"
+    });
+    const normalized = normalizeRepositoriosList(rawResp);
+    const filtered = empresaId
+      ? normalized.filter((r) => !r.id_empresa || r.id_empresa.toLowerCase() === empresaId.toLowerCase())
+      : normalized;
+
+    state.repositoriosPorEmpresa[cacheKey] = filtered;
+    if (empresaId && empresaId === String(state.session?.empresa?.id_empresa || "").trim()) {
+      state.repositorios = filtered;
+    }
+    return filtered;
+  } catch (err) {
+    console.warn("Falha ao carregar repositórios para o modal de usuário:", err);
+    return Array.isArray(state.repositorios) ? state.repositorios : [];
+  }
+}
+
+function getSelectedUsuarioRepositorioIds() {
+  if (!els.uRepositoriosList) return [];
+  return Array.from(
+    els.uRepositoriosList.querySelectorAll('input[type="checkbox"][data-repo-id]:checked')
+  )
+    .map((input) => String(input.dataset.repoId || "").trim())
+    .filter(Boolean);
+}
+
+function syncUsuarioRepositoriosVisibility() {
+  const role = String(els.uRole?.value || "user").toLowerCase();
+  const isSuper = role === "superadmin";
+
+  els.uRepositoriosSuperAdminNote?.classList.toggle("hidden", !isSuper);
+  els.uRepositoriosBox?.classList.toggle("hidden", isSuper);
+  els.uRepositoriosHint?.classList.toggle("hidden", isSuper);
+}
+
+function renderUsuarioRepositoriosChecklist(repositorios = [], selectedIds = []) {
+  if (!els.uRepositoriosList) return;
+  const selectedSet = new Set(
+    (Array.isArray(selectedIds) ? selectedIds : []).map((id) => String(id).trim().toLowerCase())
+  );
+
+  els.uRepositoriosList.replaceChildren();
+
+  const available = (Array.isArray(repositorios) ? repositorios : []).filter(
+    (repo) => repo && repo.id_configuracao_repositorio
+  );
+
+  if (available.length === 0) {
+    const empty = document.createElement("div");
+    empty.className = "repo-picker-empty";
+    empty.textContent = "Nenhum repositório cadastrado para esta empresa.";
+    els.uRepositoriosList.appendChild(empty);
+    return;
+  }
+
+  available.forEach((repo) => {
+    const repoId = String(repo.id_configuracao_repositorio).trim();
+    const label = document.createElement("label");
+    label.className = "repo-picker-item";
+
+    const checkbox = document.createElement("input");
+    checkbox.type = "checkbox";
+    checkbox.dataset.repoId = repoId;
+    checkbox.checked = selectedSet.has(repoId.toLowerCase());
+
+    const meta = document.createElement("span");
+    meta.className = "repo-picker-meta";
+
+    const nameSpan = document.createElement("span");
+    nameSpan.className = "repo-picker-name";
+    nameSpan.textContent = repo.nm_repositorio || "Repositório";
+    meta.appendChild(nameSpan);
+
+    const subText = [
+      repo.ds_sharepoint_site || repo.ds_sharepoint_hostname || "",
+      repo.ds_sharepoint_folder_path || "",
+      repo.is_ativo === false ? "(inativo)" : ""
+    ]
+      .filter(Boolean)
+      .join(" • ");
+
+    if (subText) {
+      const subSpan = document.createElement("span");
+      subSpan.className = "repo-picker-sub";
+      subSpan.textContent = subText;
+      meta.appendChild(subSpan);
+    }
+
+    label.appendChild(checkbox);
+    label.appendChild(meta);
+    els.uRepositoriosList.appendChild(label);
+  });
+}
+
+async function refreshUsuarioRepositoriosChecklist(apelidoEmpresa = "", selectedIds = null) {
+  const currentSelected = Array.isArray(selectedIds)
+    ? selectedIds
+    : getSelectedUsuarioRepositorioIds();
+
+  if (els.uRepositoriosList) {
+    els.uRepositoriosList.replaceChildren();
+    const loading = document.createElement("div");
+    loading.className = "repo-picker-empty";
+    loading.textContent = "Carregando repositórios...";
+    els.uRepositoriosList.appendChild(loading);
+  }
+
+  const repos = await fetchRepositoriosForEmpresa(apelidoEmpresa);
+  renderUsuarioRepositoriosChecklist(repos, currentSelected);
+  syncUsuarioRepositoriosVisibility();
+}
+
 function setSharePointStatus(message, type = "neutral") {
   const el = els.sharepointConnectStatus;
   if (!el) return;
@@ -1104,10 +1204,8 @@ function extractSharePointToken(resp) {
   if (!resp || typeof resp !== "object") return "";
   return String(
     resp.access_token ??
-      resp.accessToken ??
       resp.token ??
       resp.data?.access_token ??
-      resp.data?.accessToken ??
       resp.data?.token ??
       ""
   ).trim();
@@ -1122,7 +1220,7 @@ function extractSharePointSites(resp) {
 
   return rawList
     .map((site, index) => {
-      const id = String(site?.id ?? site?.siteId ?? site?.site_id ?? "").trim();
+      const id = String(site?.id ?? site?.site_id ?? "").trim();
       const displayName = String(
         site?.displayName ?? site?.display_name ?? site?.name ?? site?.nm_site ?? `Site ${index + 1}`
       ).trim();
@@ -1254,7 +1352,7 @@ function extractDrivesList(resp) {
   if (!Array.isArray(rawList)) return [];
   return rawList
     .map((d) => ({
-      id: String(d?.id ?? d?.driveId ?? "").trim(),
+      id: String(d?.id ?? "").trim(),
       name: String(d?.name ?? d?.displayName ?? "Documentos").trim(),
       driveType: String(d?.driveType ?? "").trim()
     }))
@@ -1271,7 +1369,7 @@ function extractFoldersList(resp, parentPath = "/") {
   return rawList
     .filter((item) => item && (item.folder != null || item.isFolder === true || typeof item.childCount === "number"))
     .map((item) => {
-      const id = String(item?.id ?? item?.itemId ?? "").trim();
+      const id = String(item?.id ?? "").trim();
       const name = String(item?.name ?? "Pasta").trim();
       const childCount = Number(item?.folder?.childCount ?? item?.childCount ?? 0);
       const path = basePath === "/" ? `/${name}` : `${basePath}/${name}`;
@@ -1311,7 +1409,6 @@ function renderFolderTree() {
   const draft = state.folderTreeDraft;
   els.folderTreeContainer.replaceChildren();
 
-  // Nó raiz da biblioteca
   const rootRow = document.createElement("div");
   rootRow.className = "folder-tree-node";
   if (draft.folderId === null) rootRow.classList.add("is-selected");
@@ -1493,7 +1590,6 @@ async function openFolderTreeModal() {
 
     await selectDriveAndLoadRoot(preferredDriveId);
 
-    // Se já havia pasta salva no mesmo drive, reflete no rascunho
     if (state.selectedDriveId === preferredDriveId && state.selectedFolderId) {
       state.folderTreeDraft.folderId = state.selectedFolderId;
       state.folderTreeDraft.folderPath = normalizeFolderPath(
@@ -1522,6 +1618,10 @@ async function carregarViewRepositorio() {
     });
     const list = normalizeRepositoriosList(rawResp);
     state.repositorios = list;
+    const empresaId = String(state.session?.empresa?.id_empresa || "").trim();
+    if (empresaId) {
+      state.repositoriosPorEmpresa[empresaId] = list;
+    }
     renderRepositoriosTable();
     return list;
   } catch (err) {
@@ -1570,11 +1670,7 @@ function openRepositorioModal(repo = null) {
       : "Armazenado criptografado no servidor.";
   }
   if (els.cfgAzureScope) {
-    els.cfgAzureScope.value =
-      repo?.id_azure_scope ||
-      repo?.ds_azure_scope ||
-      repo?.cd_azure_scope ||
-      DEFAULT_AZURE_SCOPE;
+    els.cfgAzureScope.value = repo?.id_azure_scope || DEFAULT_AZURE_SCOPE;
   }
   if (els.cfgSharepointHostname) {
     els.cfgSharepointHostname.value = repo?.ds_sharepoint_hostname || "";
@@ -1645,7 +1741,6 @@ async function openConfiguracaoModal() {
   if (els.cfgIntegracaoInput) {
     els.cfgIntegracaoInput.value =
       state.configuracaoAtual?.ds_integracao ??
-      state.configuracaoAtual?.DsIntegracao ??
       "WHATSAPP-BAILEYS";
   }
   if (els.cfgQrcodeCheckbox) {
@@ -1677,15 +1772,13 @@ async function carregarViewConfiguracao() {
 
     const preservedQr =
       cfg?.ds_qrcode_base64 ??
-      cfg?.DsQrcodeBase64 ??
       state.configuracaoAtual?.ds_qrcode_base64 ??
-      state.configuracaoAtual?.DsQrcodeBase64 ??
       null;
 
     state.configuracaoAtual = cfg
       ? {
           ...cfg,
-          ds_qrcode_base64: cfg.ds_qrcode_base64 ?? cfg.DsQrcodeBase64 ?? preservedQr,
+          ds_qrcode_base64: cfg.ds_qrcode_base64 ?? preservedQr,
           ds_status_conexao: normalizeConfigStatus(cfg)
         }
       : null;
@@ -1722,11 +1815,8 @@ function buildQrCodeDataUrl(rawBase64) {
 function renderQrCodeImageFromConfig(cfg) {
   const base64 = String(
     cfg?.ds_qrcode_base64 ??
-      cfg?.DsQrcodeBase64 ??
       state.qrConfiguracao?.ds_qrcode_base64 ??
-      state.qrConfiguracao?.DsQrcodeBase64 ??
       state.configuracaoAtual?.ds_qrcode_base64 ??
-      state.configuracaoAtual?.DsQrcodeBase64 ??
       ""
   ).trim();
   const dataUrl = buildQrCodeDataUrl(base64);
@@ -1775,13 +1865,9 @@ async function refreshQrCodeFromEvolution() {
 
     const newQr =
       refreshPayload?.ds_qrcode_base64 ??
-      refreshPayload?.DsQrcodeBase64 ??
       latestStatusCfg?.ds_qrcode_base64 ??
-      latestStatusCfg?.DsQrcodeBase64 ??
       state.qrConfiguracao?.ds_qrcode_base64 ??
-      state.qrConfiguracao?.DsQrcodeBase64 ??
       state.configuracaoAtual?.ds_qrcode_base64 ??
-      state.configuracaoAtual?.DsQrcodeBase64 ??
       null;
 
     const baseCfg = latestStatusCfg || refreshPayload || state.qrConfiguracao || state.configuracaoAtual;
@@ -1819,7 +1905,6 @@ function openQrCodePromptModal(cfg) {
 
   const inst =
     state.qrConfiguracao?.nm_instancia_evolution ??
-    state.qrConfiguracao?.NmInstanciaEvolution ??
     state.session?.empresa?.nm_apelido_empresa ??
     "";
 
@@ -1863,11 +1948,8 @@ async function showQrCodeInModal(cfg, forceRefresh = false) {
 
   const currentQr =
     activeCfg?.ds_qrcode_base64 ??
-    activeCfg?.DsQrcodeBase64 ??
     state.qrConfiguracao?.ds_qrcode_base64 ??
-    state.qrConfiguracao?.DsQrcodeBase64 ??
     state.configuracaoAtual?.ds_qrcode_base64 ??
-    state.configuracaoAtual?.DsQrcodeBase64 ??
     "";
 
   const mergedCfg = activeCfg
@@ -2214,12 +2296,12 @@ async function openUsuarioModal(usuario = null) {
   if (els.uNome) els.uNome.value = usuario ? usuario.nm_usuario : "";
   if (els.uEmail) els.uEmail.value = usuario ? usuario.ds_email_usuario : "";
 
-  const ddiInicial = usuario ? (usuario.nr_ddi ?? usuario.nrDdi ?? "+55") : "+55";
+  const ddiInicial = usuario ? (usuario.nr_ddi_usuario ?? "+55") : "+55";
   await initDdiPicker(ddiInicial);
 
-  if (els.uDdd) els.uDdd.value = usuario ? (usuario.nr_ddd ?? usuario.nrDdd ?? "") : "";
+  if (els.uDdd) els.uDdd.value = usuario ? (usuario.nr_ddd_usuario ?? "") : "";
   if (els.uTelefoneMovel) {
-    els.uTelefoneMovel.value = usuario ? (usuario.nr_telefone_movel ?? usuario.nrTelefoneMovel ?? "") : "";
+    els.uTelefoneMovel.value = usuario ? (usuario.nr_telefone_movel_usuario ?? "") : "";
   }
   if (els.uSenha) {
     els.uSenha.value = "";
@@ -2231,11 +2313,15 @@ async function openUsuarioModal(usuario = null) {
       : "Obrigatória no cadastro (hash BCrypt gerado no servidor).";
   }
 
-  syncUsuarioRoleOptions(usuario ? String(usuario.ds_role_usuario || "user").toLowerCase() : "user");
+  const roleInicial = usuario ? String(usuario.ds_role_usuario || "user").toLowerCase() : "user";
+  syncUsuarioRoleOptions(roleInicial);
   if (els.uAtivo) els.uAtivo.checked = usuario ? Boolean(usuario.is_active_usuario) : true;
 
   const apelidoInicial = usuario?.nm_apelido_empresa || state.session?.empresa?.nm_apelido_empresa || "";
   await populateUsuarioEmpresaSelect(apelidoInicial);
+
+  const selectedRepoIds = extractUsuarioRepositorioIds(usuario);
+  await refreshUsuarioRepositoriosChecklist(els.uEmpresa?.value || apelidoInicial, selectedRepoIds);
 
   els.usuarioModalBackdrop?.classList.remove("hidden");
   els.uNome?.focus();
@@ -2306,7 +2392,6 @@ function closeDeleteEmpresaModal() {
 function openDeleteConfiguracaoModal() {
   const instanciaNome =
     state.configuracaoAtual?.nm_instancia_evolution ??
-    state.configuracaoAtual?.NmInstanciaEvolution ??
     state.session?.empresa?.nm_apelido_empresa ??
     "";
 
@@ -2411,6 +2496,14 @@ document.addEventListener("click", (ev) => {
   }
 });
 
+els.uRole?.addEventListener("change", () => {
+  syncUsuarioRepositoriosVisibility();
+});
+
+els.uEmpresa?.addEventListener("change", async (ev) => {
+  await refreshUsuarioRepositoriosChecklist(ev.target.value, []);
+});
+
 els.logoutBtn?.addEventListener("click", () => {
   clearSession();
   window.location.replace("/index.html");
@@ -2450,29 +2543,38 @@ els.usuarioForm?.addEventListener("submit", async (ev) => {
   if (els.saveUsuarioBtn) els.saveUsuarioBtn.disabled = true;
 
   const isEditing = Boolean(state.editingUsuarioId);
-  const nrDdiValue = normalizeDialCode(els.uDdi?.value || "") || null;
-  const nrDddValue = (els.uDdd?.value || "").replace(/\D/g, "").trim() || null;
-  const nrTelefoneMovelValue = (els.uTelefoneMovel?.value || "").trim() || null;
+  const role = String(els.uRole?.value || "user").toLowerCase();
+  const isSuperAdmin = role === "superadmin";
+  const selectedRepoIds = isSuperAdmin ? [] : getSelectedUsuarioRepositorioIds();
+
+  if (!isSuperAdmin && selectedRepoIds.length === 0) {
+    setModalError(
+      els.usuarioModalErr,
+      "Selecione ao menos um repositório para o usuário (apenas superadmin dispensa vínculo N:N)."
+    );
+    if (els.saveUsuarioBtn) els.saveUsuarioBtn.disabled = false;
+    return;
+  }
+
+  const nrDdiUsuario = normalizeDialCode(els.uDdi?.value || "") || null;
+  const nrDddUsuario = String(els.uDdd?.value || "").replace(/\D/g, "").trim() || null;
+  const nrTelefoneMovelUsuario = String(els.uTelefoneMovel?.value || "").replace(/\D/g, "").trim() || null;
 
   const payload = {
     nm_usuario: els.uNome?.value.trim(),
     nm_apelido_empresa: els.uEmpresa?.value,
     ds_email_usuario: els.uEmail?.value.trim(),
-    ds_role_usuario: els.uRole?.value,
+    nr_ddi_usuario: nrDdiUsuario,
+    nr_ddd_usuario: nrDddUsuario,
+    nr_telefone_movel_usuario: nrTelefoneMovelUsuario,
+    ds_role_usuario: role,
     is_active_usuario: Boolean(els.uAtivo?.checked),
-    nmUsuario: els.uNome?.value.trim(),
-    nmApelidoEmpresa: els.uEmpresa?.value,
-    dsEmailUsuario: els.uEmail?.value.trim(),
-    nrDdi: nrDdiValue,
-    nrDdd: nrDddValue,
-    nrTelefoneMovel: nrTelefoneMovelValue,
-    dsRoleUsuario: els.uRole?.value,
-    isActiveUsuario: Boolean(els.uAtivo?.checked)
+    ids_repositorios: selectedRepoIds
   };
+
   const senha = els.uSenha?.value || "";
   if (senha) {
     payload.ds_password_usuario = senha;
-    payload.dsPasswordUsuario = senha;
   }
 
   try {
@@ -2558,12 +2660,7 @@ els.empresaForm?.addEventListener("submit", async (ev) => {
     nm_apelido_empresa: apelidoLimpo,
     nm_cnpj_empresa: cnpjDigits,
     ds_repositorio_arquivos: repositorioValue,
-    is_active_empresa: Boolean(els.eAtiva?.checked),
-    nmEmpresa: els.eNome?.value.trim(),
-    nmApelidoEmpresa: apelidoLimpo,
-    nmCnpjEmpresa: cnpjDigits,
-    dsRepositorioArquivos: repositorioValue,
-    isActiveEmpresa: Boolean(els.eAtiva?.checked)
+    is_active_empresa: Boolean(els.eAtiva?.checked)
   };
 
   try {
@@ -2701,7 +2798,7 @@ els.configuracaoForm?.addEventListener("submit", async (ev) => {
     const activeCfg = synced || cfg;
     showBanner(
       "ok",
-      `Instância "${activeCfg?.nm_instancia_evolution || activeCfg?.NmInstanciaEvolution || ""}" criada/salva com sucesso (status: ${normalizeConfigStatus(activeCfg)}).`
+      `Instância "${activeCfg?.nm_instancia_evolution || ""}" criada/salva com sucesso (status: ${normalizeConfigStatus(activeCfg)}).`
     );
 
     openQrCodePromptModal(activeCfg);
@@ -2825,19 +2922,7 @@ els.repositorioForm?.addEventListener("submit", async (ev) => {
     ds_sharepoint_drive_id: sharepointDriveId,
     ds_sharepoint_folder_id: sharepointFolderId,
     ds_sharepoint_folder_path: sharepointFolderPath,
-    is_ativo: isAtivo,
-    idConfiguracaoRepositorio: state.editingRepositorioId || null,
-    nmRepositorio,
-    cdAzureTenantId: azureTenantId,
-    idAzureClient: azureClientId,
-    idAzureClientSecret: azureClientSecret,
-    idAzureScope: azureScope,
-    dsSharepointHostname: sharepointSiteId,
-    dsSharepointSite: sharepointSite,
-    dsSharepointDriveId: sharepointDriveId,
-    dsSharepointFolderId: sharepointFolderId,
-    dsSharepointFolderPath: sharepointFolderPath,
-    isAtivo
+    is_ativo: isAtivo
   };
 
   try {
@@ -2855,6 +2940,7 @@ els.repositorioForm?.addEventListener("submit", async (ev) => {
       showBanner("ok", `Repositório "${nmRepositorio}" cadastrado com sucesso.`);
     }
 
+    state.repositoriosPorEmpresa = {};
     closeRepositorioModal();
     await carregarViewRepositorio();
     await refreshSessionEmpresa();
@@ -2882,6 +2968,7 @@ els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
     await apiFetch(deleteUrl, {
       method: "DELETE"
     });
+    state.repositoriosPorEmpresa = {};
     closeDeleteRepositorioModal();
     await carregarViewRepositorio();
     showBanner("ok", `Repositório "${repoNome}" excluído com sucesso.`);

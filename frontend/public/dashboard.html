@@ -385,6 +385,19 @@
         <option value="master">master</option>
       </select>
 
+      <div class="repo-picker-section" id="uRepositoriosSection">
+        <label>Repositórios com Acesso</label>
+        <div class="repo-superadmin-note hidden" id="uRepositoriosSuperAdminNote">
+          Usuários com perfil <strong>superadmin</strong> possuem acesso automático a todos os repositórios (não dependem do vínculo N:N).
+        </div>
+        <div class="repo-picker-box" id="uRepositoriosBox">
+          <div class="repo-picker-list" id="uRepositoriosList" role="group" aria-label="Repositórios com acesso"></div>
+        </div>
+        <span class="hint" id="uRepositoriosHint">
+          Selecione um ou mais repositórios que o usuário poderá consultar via WhatsApp.
+        </span>
+      </div>
+
       <label class="checkbox-row">
         <input id="uAtivo" name="isActiveUsuario" type="checkbox" checked />
         <span>Usuário ativo</span>

@@ -15,26 +15,28 @@ public sealed record EmpresaUpsertRequest(
 );
 
 public sealed record UsuarioCreateRequest(
-    [property: JsonPropertyName("nmUsuario")] string? NmUsuario,
-    [property: JsonPropertyName("dsEmailUsuario")] string? DsEmailUsuario,
-    [property: JsonPropertyName("nrDdiUsuario")] string? NrDdiUsuario,
-    [property: JsonPropertyName("nrDddUsuario")] string? NrDddUsuario,
-    [property: JsonPropertyName("nrTelefoneMovelUsuario")] string? NrTelefoneMovelUsuario,
-    [property: JsonPropertyName("dsPasswordUsuario")] string? DsPasswordUsuario,
-    [property: JsonPropertyName("dsRoleUsuario")] string? DsRoleUsuario,
-    [property: JsonPropertyName("isActiveUsuario")] bool IsActiveUsuario = true,
-    [property: JsonPropertyName("nmApelidoEmpresa")] string? NmApelidoEmpresa = null
+    [property: JsonPropertyName("nm_usuario")] string? NmUsuario,
+    [property: JsonPropertyName("ds_email_usuario")] string? DsEmailUsuario,
+    [property: JsonPropertyName("nr_ddi_usuario")] string? NrDdiUsuario,
+    [property: JsonPropertyName("nr_ddd_usuario")] string? NrDddUsuario,
+    [property: JsonPropertyName("nr_telefone_movel_usuario")] string? NrTelefoneMovelUsuario,
+    [property: JsonPropertyName("ds_password_usuario")] string? DsPasswordUsuario,
+    [property: JsonPropertyName("ds_role_usuario")] string? DsRoleUsuario,
+    [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario = true,
+    [property: JsonPropertyName("nm_apelido_empresa")] string? NmApelidoEmpresa = null,
+    [property: JsonPropertyName("ids_repositorios")] IReadOnlyList<Guid>? IdsRepositorios = null
 );
 
 public sealed record UsuarioUpdateRequest(
-    [property: JsonPropertyName("nmUsuario")] string? NmUsuario,
-    [property: JsonPropertyName("dsEmailUsuario")] string? DsEmailUsuario,
-    [property: JsonPropertyName("nrDdiUsuario")] string? NrDdiUsuario,
-    [property: JsonPropertyName("nrDddUsuario")] string? NrDddUsuario,
-    [property: JsonPropertyName("nrTelefoneMovelUsuario")] string? NrTelefoneMovelUsuario,
-    [property: JsonPropertyName("dsPasswordUsuario")] string? DsPasswordUsuario,
-    [property: JsonPropertyName("dsRoleUsuario")] string? DsRoleUsuario,
-    [property: JsonPropertyName("isActiveUsuario")] bool IsActiveUsuario = true
+    [property: JsonPropertyName("nm_usuario")] string? NmUsuario,
+    [property: JsonPropertyName("ds_email_usuario")] string? DsEmailUsuario,
+    [property: JsonPropertyName("nr_ddi_usuario")] string? NrDdiUsuario,
+    [property: JsonPropertyName("nr_ddd_usuario")] string? NrDddUsuario,
+    [property: JsonPropertyName("nr_telefone_movel_usuario")] string? NrTelefoneMovelUsuario,
+    [property: JsonPropertyName("ds_password_usuario")] string? DsPasswordUsuario,
+    [property: JsonPropertyName("ds_role_usuario")] string? DsRoleUsuario,
+    [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario = true,
+    [property: JsonPropertyName("ids_repositorios")] IReadOnlyList<Guid>? IdsRepositorios = null
 );
 
 public sealed record UsuarioAuthRow(
@@ -72,7 +74,8 @@ public sealed record UsuarioResponse(
     [property: JsonPropertyName("nr_ddd_usuario")] string NrDddUsuario,
     [property: JsonPropertyName("nr_telefone_movel_usuario")] string NrTelefoneMovelUsuario,
     [property: JsonPropertyName("ds_role_usuario")] string DsRoleUsuario,
-    [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario
+    [property: JsonPropertyName("is_active_usuario")] bool IsActiveUsuario,
+    [property: JsonPropertyName("ids_repositorios")] IReadOnlyList<Guid>? IdsRepositorios = null
 );
 
 public sealed record ConfiguracaoEvolutionResponse(
@@ -123,6 +126,7 @@ public sealed record ConfiguracaoRepositorioResponse(
     [property: JsonPropertyName("ds_sharepoint_folder_id")] string? DsSharepointFolderId = null,
     [property: JsonPropertyName("ds_sharepoint_folder_path")] string? DsSharepointFolderPath = null
 );
+
 public sealed record SharePointTokenRequest(
     [property: JsonPropertyName("id_configuracao_repositorio")] Guid? IdConfiguracaoRepositorio,
     [property: JsonPropertyName("cd_azure_tenant_id")] string? CdAzureTenantId,
@@ -137,4 +141,18 @@ public sealed record SharePointTokenResponse(
     [property: JsonPropertyName("expires_in")] int ExpiresIn,
     [property: JsonPropertyName("tenant_id")] string TenantId,
     [property: JsonPropertyName("scope")] string Scope
+);
+public sealed record UsuarioRepositorioItemResponse(
+    [property: JsonPropertyName("id_configuracao_repositorio")] Guid IdConfiguracaoRepositorio,
+    [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("nm_repositorio")] string? NmRepositorio,
+    [property: JsonPropertyName("ds_sharepoint_folder_path")] string? DsSharepointFolderPath,
+    [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo,
+    [property: JsonPropertyName("vinculado")] bool Vinculado,
+    [property: JsonPropertyName("dt_vinculo")] DateTimeOffset? DtVinculo
+);
+
+public sealed record UsuarioRepositoriosSyncRequest(
+    [property: JsonPropertyName("ids_repositorios")] List<Guid>? IdsRepositorios
 );

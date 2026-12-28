@@ -90,8 +90,8 @@ public sealed record ConfiguracaoEvolutionResponse(
     [property: JsonPropertyName("ds_pairing_code")] string? DsPairingCode,
     [property: JsonPropertyName("nr_tentativas_sync")] int NrTentativasSync,
     [property: JsonPropertyName("is_ativo")] bool IsAtivo,
-    [property: JsonPropertyName("dt_criacao")] DateTime DtCriacao,
-    [property: JsonPropertyName("dt_atualizacao")] DateTime DtAtualizacao
+    [property: JsonPropertyName("dt_criacao")] DateTimeOffset DtCriacao,
+    [property: JsonPropertyName("dt_atualizacao")] DateTimeOffset DtAtualizacao
 );
 
 public sealed record ConfiguracaoRepositorioUpsertRequest(
@@ -120,8 +120,8 @@ public sealed record ConfiguracaoRepositorioResponse(
     [property: JsonPropertyName("ds_sharepoint_site")] string? DsSharepointSite,
     [property: JsonPropertyName("id_dify_knowledge")] string? IdDifyKnowledge,
     [property: JsonPropertyName("is_ativo")] bool IsAtivo,
-    [property: JsonPropertyName("dt_criacao")] DateTime? DtCriacao,
-    [property: JsonPropertyName("dt_atualizacao")] DateTime? DtAtualizacao,
+    [property: JsonPropertyName("dt_criacao")] DateTimeOffset? DtCriacao,
+    [property: JsonPropertyName("dt_atualizacao")] DateTimeOffset? DtAtualizacao,
     [property: JsonPropertyName("ds_sharepoint_drive_id")] string? DsSharepointDriveId = null,
     [property: JsonPropertyName("ds_sharepoint_folder_id")] string? DsSharepointFolderId = null,
     [property: JsonPropertyName("ds_sharepoint_folder_path")] string? DsSharepointFolderPath = null
@@ -142,6 +142,7 @@ public sealed record SharePointTokenResponse(
     [property: JsonPropertyName("tenant_id")] string TenantId,
     [property: JsonPropertyName("scope")] string Scope
 );
+
 public sealed record UsuarioRepositorioItemResponse(
     [property: JsonPropertyName("id_configuracao_repositorio")] Guid IdConfiguracaoRepositorio,
     [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
@@ -155,4 +156,44 @@ public sealed record UsuarioRepositorioItemResponse(
 
 public sealed record UsuarioRepositoriosSyncRequest(
     [property: JsonPropertyName("ids_repositorios")] List<Guid>? IdsRepositorios
+);
+
+public sealed record AgendamentoCargaUpsertRequest(
+    [property: JsonPropertyName("id_configuracao_repositorio")] Guid IdConfiguracaoRepositorio,
+    [property: JsonPropertyName("nm_agendamento")] string? NmAgendamento,
+    [property: JsonPropertyName("ds_tipo_recorrencia")] string DsTipoRecorrencia = "diario",
+    [property: JsonPropertyName("ds_expressao_cron")] string? DsExpressaoCron = null,
+    [property: JsonPropertyName("nr_intervalo")] int NrIntervalo = 1,
+    [property: JsonPropertyName("nr_minuto_hora")] short? NrMinutoHora = null,
+    [property: JsonPropertyName("nr_dia_semana")] short? NrDiaSemana = null,
+    [property: JsonPropertyName("nr_dia_mes")] short? NrDiaMes = null,
+    [property: JsonPropertyName("tm_horario_execucao")] string? TmHorarioExecucao = null,
+    [property: JsonPropertyName("ds_timezone")] string DsTimezone = "America/Sao_Paulo",
+    [property: JsonPropertyName("ds_modo_carga")] string DsModoCarga = "incremental",
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo = true
+);
+
+public sealed record AgendamentoCargaResponse(
+    [property: JsonPropertyName("id_agendamento_carga")] Guid IdAgendamentoCarga,
+    [property: JsonPropertyName("id_empresa")] Guid IdEmpresa,
+    [property: JsonPropertyName("id_configuracao_repositorio")] Guid IdConfiguracaoRepositorio,
+    [property: JsonPropertyName("nm_repositorio")] string? NmRepositorio,
+    [property: JsonPropertyName("nm_agendamento")] string NmAgendamento,
+    [property: JsonPropertyName("ds_tipo_recorrencia")] string DsTipoRecorrencia,
+    [property: JsonPropertyName("ds_expressao_cron")] string? DsExpressaoCron,
+    [property: JsonPropertyName("nr_intervalo")] int NrIntervalo,
+    [property: JsonPropertyName("nr_minuto_hora")] short? NrMinutoHora,
+    [property: JsonPropertyName("nr_dia_semana")] short? NrDiaSemana,
+    [property: JsonPropertyName("nr_dia_mes")] short? NrDiaMes,
+    [property: JsonPropertyName("tm_horario_execucao")] string? TmHorarioExecucao,
+    [property: JsonPropertyName("ds_timezone")] string DsTimezone,
+    [property: JsonPropertyName("ds_modo_carga")] string DsModoCarga,
+    [property: JsonPropertyName("ds_status_ultima_execucao")] string? DsStatusUltimaExecucao,
+    [property: JsonPropertyName("dt_ultima_execucao")] DateTimeOffset? DtUltimaExecucao,
+    [property: JsonPropertyName("dt_proxima_execucao")] DateTimeOffset? DtProximaExecucao,
+    [property: JsonPropertyName("ds_ultimo_erro")] string? DsUltimoErro,
+    [property: JsonPropertyName("nr_tentativas_falha")] int NrTentativasFalha,
+    [property: JsonPropertyName("is_ativo")] bool IsAtivo,
+    [property: JsonPropertyName("dt_criacao")] DateTimeOffset DtCriacao,
+    [property: JsonPropertyName("dt_atualizacao")] DateTimeOffset DtAtualizacao
 );

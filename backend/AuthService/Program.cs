@@ -10,6 +10,7 @@ using Microsoft.OpenApi.Models;
 
 var builder = WebApplication.CreateBuilder(args);
 
+
 builder.Services.AddCors(options =>
 {
     options.AddDefaultPolicy(policy =>
@@ -109,6 +110,7 @@ builder.Services.AddDataProtection();
 builder.Services.AddSingleton<AzureSecretProtector>();
 builder.Services.AddScoped<SharePointService>();
 
+builder.Services.AddScoped<AgendamentoCargaService>();
 
 var app = builder.Build();
 
@@ -138,5 +140,6 @@ app.MapUsuarioEndpoints();
 app.MapConfiguracaoEndpoints();
 app.MapEvolutionEndpoints();
 app.MapSharePointEndpoints();
+app.MapAgendamentosCargaEndpoints();
 
 app.Run("http://0.0.0.0:5080");

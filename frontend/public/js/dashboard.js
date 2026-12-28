@@ -9,7 +9,15 @@ import {
 
 const SHAREPOINT_TOKEN_ENDPOINT = "/api/sharepoint/token";
 const SHAREPOINT_SITES_ENDPOINT = "/api/sharepoint/sites";
+const AGENDAMENTOS_ENDPOINT = "/api/configuracao/agendamentos";
 const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
+
+const RECORRENCIA_LABELS = {
+  hourly: "Por hora",
+  daily: "Diário",
+  weekly: "Semanal",
+  monthly: "Mensal"
+};
 
 const state = {
   session: null,
@@ -18,6 +26,7 @@ const state = {
   empresas: [],
   repositorios: [],
   repositoriosPorEmpresa: {},
+  agendamentos: [],
   configuracaoAtual: null,
   sharepointToken: null,
   sharepointSites: [],
@@ -38,10 +47,12 @@ const state = {
   editingEmpresaId: null,
   editingRepositorioId: null,
   editingRepositorioHasSecret: false,
+  editingAgendamentoId: null,
   deletingUsuario: null,
   deletingEmpresa: null,
   deletingConfiguracao: null,
-  deletingRepositorio: null
+  deletingRepositorio: null,
+  deletingAgendamento: null
 };
 
 const els = {
@@ -144,6 +155,38 @@ const els = {
 
   newRepositorioBtn: document.getElementById("newRepositorioBtn"),
   repositoriosTbody: document.getElementById("repositoriosTbody"),
+
+  // Agendamento da Carga
+  viewAgendamentoCarga: document.getElementById("view-agendamento-carga"),
+  newAgendamentoBtn: document.getElementById("newAgendamentoBtn"),
+  agendamentosTbody: document.getElementById("agendamentosTbody"),
+  agendamentoModalBackdrop: document.getElementById("agendamentoModalBackdrop"),
+  agendamentoModalTitle: document.getElementById("agendamentoModalTitle"),
+  agendamentoModalErr: document.getElementById("agendamentoModalErr"),
+  agendamentoForm: document.getElementById("agendamentoForm"),
+  closeAgendamentoModalBtn: document.getElementById("closeAgendamentoModalBtn"),
+  cancelAgendamentoBtn: document.getElementById("cancelAgendamentoBtn"),
+  confirmAgendamentoBtn: document.getElementById("confirmAgendamentoBtn"),
+  agNome: document.getElementById("agNome"),
+  agRepositorioId: document.getElementById("agRepositorioId"),
+  agRecorrencia: document.getElementById("agRecorrencia"),
+  agIntervaloWrap: document.getElementById("agIntervaloWrap"),
+  agIntervalo: document.getElementById("agIntervalo"),
+  agDiaSemanaWrap: document.getElementById("agDiaSemanaWrap"),
+  agDiaSemana: document.getElementById("agDiaSemana"),
+  agDiaMesWrap: document.getElementById("agDiaMesWrap"),
+  agDiaMes: document.getElementById("agDiaMes"),
+  agHoraExecucaoWrap: document.getElementById("agHoraExecucaoWrap"),
+  agHoraExecucao: document.getElementById("agHoraExecucao"),
+  agMinutoHoraWrap: document.getElementById("agMinutoHoraWrap"),
+  agMinutoHora: document.getElementById("agMinutoHora"),
+  agAtivo: document.getElementById("agAtivo"),
+  deleteAgendamentoModalBackdrop: document.getElementById("deleteAgendamentoModalBackdrop"),
+  deleteAgendamentoModalErr: document.getElementById("deleteAgendamentoModalErr"),
+  deleteAgendamentoMessage: document.getElementById("deleteAgendamentoMessage"),
+  closeDeleteAgendamentoModalBtn: document.getElementById("closeDeleteAgendamentoModalBtn"),
+  cancelDeleteAgendamentoBtn: document.getElementById("cancelDeleteAgendamentoBtn"),
+  confirmDeleteAgendamentoBtn: document.getElementById("confirmDeleteAgendamentoBtn"),
 
   configuracaoModalBackdrop: document.getElementById("configuracaoModalBackdrop"),
   configuracaoForm: document.getElementById("configuracaoForm"),
@@ -995,6 +1038,252 @@ function renderRepositoriosTable() {
   });
 }
 
+// --- Agendamento da Carga ---
+function normalizeAgendamentoItem(raw) {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const id = String(raw.id_agendamento_carga ?? raw.id ?? "").trim();
+  const idRepo = String(raw.id_configuracao_repositorio ?? raw.idConfiguracaoRepositorio ?? "").trim();
+  const nome = String(raw.nm_agendamento ?? raw.nmAgendamento ?? "").trim();
+  const tipoRaw = String(raw.tp_recorrencia ?? raw.tpRecorrencia ?? "daily").trim().toLowerCase();
+  const tipo = ["hourly", "daily", "weekly", "monthly"].includes(tipoRaw) ? tipoRaw : "daily";
+
+  if (!id && !nome && !idRepo) return null;
+
+  const rawIntervalo = raw.nr_intervalo ?? raw.nrIntervalo ?? 1;
+  const intervalo = Math.max(1, Number(rawIntervalo) || 1);
+
+  return {
+    ...raw,
+    id_agendamento_carga: id,
+    id_configuracao_repositorio: idRepo,
+    nm_agendamento: nome,
+    nm_repositorio: String(raw.nm_repositorio ?? raw.nmRepositorio ?? "").trim(),
+    tp_recorrencia: tipo,
+    nr_intervalo: tipo === "hourly" ? Math.min(23, intervalo) : intervalo,
+    nr_minuto_hora:
+      raw.nr_minuto_hora !== null && raw.nr_minuto_hora !== undefined
+        ? Math.min(59, Math.max(0, Number(raw.nr_minuto_hora) || 0))
+        : 0,
+    hr_execucao: raw.hr_execucao ? String(raw.hr_execucao).slice(0, 5) : "08:00",
+    nr_dia_semana:
+      raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined
+        ? Number(raw.nr_dia_semana)
+        : 1,
+    nr_dia_mes:
+      raw.nr_dia_mes !== null && raw.nr_dia_mes !== undefined
+        ? Math.min(31, Math.max(1, Number(raw.nr_dia_mes) || 1))
+        : 1,
+    is_ativo: raw.is_ativo !== undefined ? Boolean(raw.is_ativo) : true
+  };
+}
+
+function syncRecorrenciaFields() {
+  const tipo = els.agRecorrencia?.value || "daily";
+  const isHourly = tipo === "hourly";
+
+  els.agIntervaloWrap?.classList.toggle("hidden", false);
+  els.agMinutoHoraWrap?.classList.toggle("hidden", !isHourly);
+  els.agHoraExecucaoWrap?.classList.toggle("hidden", isHourly);
+  els.agDiaSemanaWrap?.classList.toggle("hidden", tipo !== "weekly");
+  els.agDiaMesWrap?.classList.toggle("hidden", tipo !== "monthly");
+
+  if (els.agIntervalo) {
+    els.agIntervalo.disabled = false;
+    els.agIntervalo.required = true;
+    els.agIntervalo.max = isHourly ? "23" : "168";
+    const current = Number(els.agIntervalo.value || 1);
+    if (isHourly && current > 23) els.agIntervalo.value = "1";
+  }
+
+  if (els.agMinutoHora) {
+    els.agMinutoHora.disabled = !isHourly;
+    els.agMinutoHora.required = isHourly;
+  }
+
+  if (els.agHoraExecucao) {
+    els.agHoraExecucao.disabled = isHourly;
+    els.agHoraExecucao.required = !isHourly;
+  }
+
+  if (els.agDiaSemana) {
+    els.agDiaSemana.disabled = tipo !== "weekly";
+    els.agDiaSemana.required = tipo === "weekly";
+  }
+
+  if (els.agDiaMes) {
+    els.agDiaMes.disabled = tipo !== "monthly";
+    els.agDiaMes.required = tipo === "monthly";
+  }
+}
+
+function populateAgendamentoRepositoriosSelect(selectedId = "") {
+  if (!els.agRepositorioId) return;
+  const repos = Array.isArray(state.repositorios) ? state.repositorios : [];
+
+  els.agRepositorioId.replaceChildren();
+  const placeholder = document.createElement("option");
+  placeholder.value = "";
+  placeholder.textContent = repos.length > 0
+    ? "Selecione um repositório..."
+    : "Nenhum repositório cadastrado";
+  els.agRepositorioId.appendChild(placeholder);
+
+  repos.forEach((repo) => {
+    const id = String(repo.id_configuracao_repositorio || "").trim();
+    if (!id) return;
+    const opt = document.createElement("option");
+    opt.value = id;
+    const pasta = repo.ds_sharepoint_folder_path || "/";
+    const sufixo = repo.is_ativo === false ? " (inativo)" : "";
+    opt.textContent = `${repo.nm_repositorio || "Repositório"} — ${pasta}${sufixo}`;
+    if (String(id) === String(selectedId)) opt.selected = true;
+    els.agRepositorioId.appendChild(opt);
+  });
+}
+
+function formatAgendamentoRegra(ag) {
+  const tipo = String(ag.tp_recorrencia || "daily").toLowerCase();
+  const intervalo = Math.max(1, Number(ag.nr_intervalo || 1));
+
+  if (tipo === "hourly") {
+    const min = String(Math.min(59, Math.max(0, Number(ag.nr_minuto_hora || 0)))).padStart(2, "0");
+    return `A cada ${intervalo}h (min :${min})`;
+  }
+
+  const hora = ag.hr_execucao || "08:00";
+  if (tipo === "daily") return intervalo === 1 ? `Todo dia às ${hora}` : `A cada ${intervalo}d às ${hora}`;
+  if (tipo === "weekly") {
+    const dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
+    const dia = dias[Number(ag.nr_dia_semana ?? 1)] || "Seg";
+    return intervalo === 1 ? `Semanal (${dia}) às ${hora}` : `A cada ${intervalo} sem. (${dia}) às ${hora}`;
+  }
+  const diaMes = Math.min(31, Math.max(1, Number(ag.nr_dia_mes || 1)));
+  return intervalo === 1 ? `Mensal (dia ${diaMes}) às ${hora}` : `A cada ${intervalo} mês(es), dia ${diaMes} às ${hora}`;
+}
+
+function renderAgendamentosTable() {
+  if (!els.agendamentosTbody) return;
+  const list = Array.isArray(state.agendamentos) ? state.agendamentos : [];
+
+  els.agendamentosTbody.replaceChildren();
+  if (list.length === 0) {
+    els.agendamentosTbody.appendChild(createEmptyRow(6, "Nenhum agendamento configurado."));
+    return;
+  }
+
+  const repoMap = new Map(
+    (state.repositorios || []).map((r) => [String(r.id_configuracao_repositorio), r.nm_repositorio])
+  );
+
+  list.forEach((ag) => {
+    const tr = document.createElement("tr");
+    const repoNome = ag.nm_repositorio || repoMap.get(String(ag.id_configuracao_repositorio)) || "Repositório não encontrado";
+    const ativo = ag.is_ativo !== false;
+
+    tr.appendChild(createTextCell(ag.nm_agendamento || "-"));
+    tr.appendChild(createTextCell(repoNome));
+    tr.appendChild(createTextCell(RECORRENCIA_LABELS[ag.tp_recorrencia] || ag.tp_recorrencia || "-"));
+    tr.appendChild(createTextCell(formatAgendamentoRegra(ag)));
+    tr.appendChild(createStatusBadge(ativo, "Ativo", "Inativo"));
+
+    const actionTd = document.createElement("td");
+    actionTd.className = "actions-cell";
+
+    const editBtn = document.createElement("button");
+    editBtn.type = "button";
+    editBtn.className = "btn btn-secondary btn-sm";
+    editBtn.textContent = "Editar";
+    editBtn.addEventListener("click", () => openAgendamentoModal(ag));
+    actionTd.appendChild(editBtn);
+
+    const deleteBtn = document.createElement("button");
+    deleteBtn.type = "button";
+    deleteBtn.className = "btn btn-danger btn-sm";
+    deleteBtn.title = "Excluir agendamento";
+    deleteBtn.setAttribute("aria-label", `Excluir agendamento ${ag.nm_agendamento || ""}`);
+    deleteBtn.appendChild(createTrashIcon());
+    deleteBtn.addEventListener("click", () => openDeleteAgendamentoModal(ag));
+    actionTd.appendChild(deleteBtn);
+
+    tr.appendChild(actionTd);
+    els.agendamentosTbody.appendChild(tr);
+  });
+}
+
+async function carregarViewAgendamentos() {
+  try {
+    const rawResp = await apiFetch(`${AGENDAMENTOS_ENDPOINT}?_t=${Date.now()}`, {
+      cache: "no-store"
+    });
+    const candidate = Array.isArray(rawResp)
+      ? rawResp
+      : (rawResp?.data ?? rawResp?.agendamentos ?? rawResp?.items ?? []);
+    state.agendamentos = (Array.isArray(candidate) ? candidate : [])
+      .map(normalizeAgendamentoItem)
+      .filter(Boolean);
+  } catch (err) {
+    console.warn("Falha ao consultar agendamentos de carga:", err);
+  }
+  renderAgendamentosTable();
+  return state.agendamentos;
+}
+
+async function openAgendamentoModal(ag = null) {
+  if (!canManageConfiguracao()) {
+    showBanner("err", "Apenas usuários SuperAdmin ou Admin podem gerenciar agendamentos.");
+    return;
+  }
+
+  if (!Array.isArray(state.repositorios) || state.repositorios.length === 0) {
+    await carregarViewRepositorio();
+  }
+
+  state.editingAgendamentoId = ag?.id_agendamento_carga || null;
+  setModalError(els.agendamentoModalErr, null);
+
+  if (els.agendamentoModalTitle) {
+    els.agendamentoModalTitle.textContent = ag ? "Editar Agendamento" : "Novo Agendamento";
+  }
+
+  populateAgendamentoRepositoriosSelect(ag?.id_configuracao_repositorio || "");
+
+  if (els.agNome) els.agNome.value = ag?.nm_agendamento || "";
+  if (els.agRecorrencia) els.agRecorrencia.value = ag?.tp_recorrencia || "daily";
+  if (els.agIntervalo) els.agIntervalo.value = String(ag?.nr_intervalo ?? 1);
+  if (els.agDiaSemana) els.agDiaSemana.value = String(ag?.nr_dia_semana ?? 1);
+  if (els.agDiaMes) els.agDiaMes.value = String(ag?.nr_dia_mes ?? 1);
+  if (els.agHoraExecucao) els.agHoraExecucao.value = ag?.hr_execucao || "08:00";
+  if (els.agMinutoHora) els.agMinutoHora.value = String(ag?.nr_minuto_hora ?? 0);
+  if (els.agAtivo) els.agAtivo.checked = ag ? ag.is_ativo !== false : true;
+
+  syncRecorrenciaFields();
+  els.agendamentoModalBackdrop?.classList.remove("hidden");
+  els.agNome?.focus();
+}
+
+function closeAgendamentoModal() {
+  els.agendamentoModalBackdrop?.classList.add("hidden");
+  setModalError(els.agendamentoModalErr, null);
+  state.editingAgendamentoId = null;
+}
+
+function openDeleteAgendamentoModal(ag) {
+  state.deletingAgendamento = ag || null;
+  setModalError(els.deleteAgendamentoModalErr, null);
+  if (els.deleteAgendamentoMessage) {
+    const nome = ag?.nm_agendamento || "selecionado";
+    els.deleteAgendamentoMessage.textContent = `Confirma a exclusão do agendamento "${nome}"?`;
+  }
+  els.deleteAgendamentoModalBackdrop?.classList.remove("hidden");
+  els.cancelDeleteAgendamentoBtn?.focus();
+}
+
+function closeDeleteAgendamentoModal() {
+  els.deleteAgendamentoModalBackdrop?.classList.add("hidden");
+  setModalError(els.deleteAgendamentoModalErr, null);
+  state.deletingAgendamento = null;
+}
+
 // --- Relacionamento Usuário x Repositório (N:N) ---
 function extractUsuarioRepositorioIds(usuario) {
   if (!usuario || typeof usuario !== "object") return [];
@@ -1623,6 +1912,10 @@ async function carregarViewRepositorio() {
       state.repositoriosPorEmpresa[empresaId] = list;
     }
     renderRepositoriosTable();
+    renderAgendamentosTable();
+    if (isModalVisible(els.agendamentoModalBackdrop)) {
+      populateAgendamentoRepositoriosSelect(els.agRepositorioId?.value || "");
+    }
     return list;
   } catch (err) {
     console.warn("Falha ao consultar configurações de repositório:", err);
@@ -2175,22 +2468,24 @@ function switchTab(tab) {
     document.getElementById(`view-${name}`)?.classList.toggle("hidden", name !== tab);
   });
 
-  if (els.viewConfiguracaoRepositorio) {
-    els.viewConfiguracaoRepositorio.classList.toggle("hidden", tab !== "configuracao");
-  }
+  const isConfigTab = tab === "configuracao";
+  els.viewConfiguracaoRepositorio?.classList.toggle("hidden", !isConfigTab);
+  els.viewAgendamentoCarga?.classList.toggle("hidden", !isConfigTab);
 
   if (tab === "usuarios") {
     loadUsuarios();
   } else if (tab === "empresas") {
     loadEmpresas();
-  } else if (tab === "configuracao") {
+  } else if (isConfigTab) {
     (async () => {
       await refreshSessionEmpresa();
       renderConfiguracaoSummary(state.configuracaoAtual);
       renderRepositoriosTable();
+      renderAgendamentosTable();
       const [latestCfg] = await Promise.all([
         carregarViewConfiguracao(),
-        carregarViewRepositorio()
+        carregarViewRepositorio(),
+        carregarViewAgendamentos()
       ]);
       renderConfiguracaoSummary(latestCfg);
     })();
@@ -2431,6 +2726,16 @@ function handleEscapeKeydown(ev) {
   if (isModalVisible(els.qrCodeModalBackdrop)) {
     ev.preventDefault();
     finishQrCodeModalFlow();
+    return;
+  }
+  if (isModalVisible(els.deleteAgendamentoModalBackdrop)) {
+    ev.preventDefault();
+    closeDeleteAgendamentoModal();
+    return;
+  }
+  if (isModalVisible(els.agendamentoModalBackdrop)) {
+    ev.preventDefault();
+    closeAgendamentoModal();
     return;
   }
   if (isModalVisible(els.deleteRepositorioModalBackdrop)) {
@@ -2979,6 +3284,96 @@ els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
   }
 });
 
+// Agendamento da Carga listeners
+els.newAgendamentoBtn?.addEventListener("click", () => {
+  hideBanner();
+  openAgendamentoModal(null);
+});
+
+els.closeAgendamentoModalBtn?.addEventListener("click", closeAgendamentoModal);
+els.cancelAgendamentoBtn?.addEventListener("click", closeAgendamentoModal);
+els.agRecorrencia?.addEventListener("change", syncRecorrenciaFields);
+
+els.agendamentoForm?.addEventListener("submit", async (ev) => {
+  ev.preventDefault();
+  hideBanner();
+  setModalError(els.agendamentoModalErr, null);
+
+  if (!canManageConfiguracao()) {
+    setModalError(els.agendamentoModalErr, "Acesso permitido apenas para SuperAdmin e Admin.");
+    return;
+  }
+
+  const tipo = els.agRecorrencia?.value || "daily";
+  const rawIntervalo = Math.max(1, Number(els.agIntervalo?.value || 1));
+
+  const payload = {
+    nm_agendamento: (els.agNome?.value || "").trim(),
+    id_configuracao_repositorio: (els.agRepositorioId?.value || "").trim(),
+    tp_recorrencia: tipo,
+    nr_intervalo: tipo === "hourly" ? Math.min(23, rawIntervalo) : rawIntervalo,
+    nr_minuto_hora: tipo === "hourly" ? Math.min(59, Math.max(0, Number(els.agMinutoHora?.value || 0))) : null,
+    hr_execucao: tipo !== "hourly" ? (els.agHoraExecucao?.value || "08:00") : null,
+    nr_dia_semana: tipo === "weekly" ? Number(els.agDiaSemana?.value ?? 1) : null,
+    nr_dia_mes: tipo === "monthly" ? Math.min(31, Math.max(1, Number(els.agDiaMes?.value || 1))) : null,
+    is_ativo: Boolean(els.agAtivo?.checked)
+  };
+
+  if (!payload.nm_agendamento || !payload.id_configuracao_repositorio) {
+    setModalError(els.agendamentoModalErr, "Informe o nome do agendamento e selecione um repositório.");
+    return;
+  }
+
+  if (els.confirmAgendamentoBtn) els.confirmAgendamentoBtn.disabled = true;
+
+  try {
+    const isEdit = Boolean(state.editingAgendamentoId);
+    const url = isEdit
+      ? `${AGENDAMENTOS_ENDPOINT}/${encodeURIComponent(state.editingAgendamentoId)}`
+      : AGENDAMENTOS_ENDPOINT;
+
+    await apiFetch(url, {
+      method: isEdit ? "PUT" : "POST",
+      body: JSON.stringify(payload)
+    });
+
+    closeAgendamentoModal();
+    await carregarViewAgendamentos();
+    showBanner("ok", isEdit ? "Agendamento atualizado com sucesso." : "Agendamento criado com sucesso.");
+  } catch (err) {
+    setModalError(els.agendamentoModalErr, err.message || "Falha ao salvar agendamento.");
+  } finally {
+    if (els.confirmAgendamentoBtn) els.confirmAgendamentoBtn.disabled = false;
+  }
+});
+
+els.closeDeleteAgendamentoModalBtn?.addEventListener("click", closeDeleteAgendamentoModal);
+els.cancelDeleteAgendamentoBtn?.addEventListener("click", closeDeleteAgendamentoModal);
+
+els.confirmDeleteAgendamentoBtn?.addEventListener("click", async () => {
+  const id = state.deletingAgendamento?.id_agendamento_carga;
+  if (!id) {
+    setModalError(els.deleteAgendamentoModalErr, "ID do agendamento não encontrado.");
+    return;
+  }
+  setModalError(els.deleteAgendamentoModalErr, null);
+  if (els.confirmDeleteAgendamentoBtn) els.confirmDeleteAgendamentoBtn.disabled = true;
+
+  try {
+    const nome = state.deletingAgendamento?.nm_agendamento || "selecionado";
+    await apiFetch(`${AGENDAMENTOS_ENDPOINT}/${encodeURIComponent(id)}`, {
+      method: "DELETE"
+    });
+    closeDeleteAgendamentoModal();
+    await carregarViewAgendamentos();
+    showBanner("ok", `Agendamento "${nome}" excluído com sucesso.`);
+  } catch (err) {
+    setModalError(els.deleteAgendamentoModalErr, err.message || "Falha ao excluir agendamento.");
+  } finally {
+    if (els.confirmDeleteAgendamentoBtn) els.confirmDeleteAgendamentoBtn.disabled = false;
+  }
+});
+
 // QR Code Modal listeners
 els.closeQrCodeModalBtn?.addEventListener("click", finishQrCodeModalFlow);
 els.skipConnectPhoneBtn?.addEventListener("click", async () => {
@@ -3006,6 +3401,8 @@ async function init() {
     els.configuracaoModalBackdrop,
     els.deleteConfiguracaoModalBackdrop,
     els.repositorioModalBackdrop,
+    els.agendamentoModalBackdrop,
+    els.deleteAgendamentoModalBackdrop,
     els.folderTreeModalBackdrop,
     els.deleteRepositorioModalBackdrop,
     els.qrCodeModalBackdrop
@@ -3031,6 +3428,7 @@ async function init() {
   renderSessionHeader();
   renderConfiguracaoSummary();
   renderRepositoriosTable();
+  renderAgendamentosTable();
   loadWorldDdiCountries();
 
   try {
@@ -3047,7 +3445,8 @@ async function init() {
     }
     const [latestCfg] = await Promise.all([
       carregarViewConfiguracao(),
-      carregarViewRepositorio()
+      carregarViewRepositorio(),
+      carregarViewAgendamentos()
     ]);
     renderConfiguracaoSummary(latestCfg);
   } catch (err) {

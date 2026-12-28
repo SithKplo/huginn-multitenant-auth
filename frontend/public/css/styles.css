@@ -156,6 +156,8 @@ label {
 input[type="text"],
 input[type="email"],
 input[type="tel"],
+input[type="number"],
+input[type="time"],
 input[type="password"],
 input[type="search"],
 select {
@@ -179,6 +181,28 @@ input:focus,
 select:focus {
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
+}
+
+.schedule-params-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+  margin-bottom: 4px;
+}
+
+.schedule-params-grid > div {
+  min-width: 0;
+}
+
+.schedule-params-grid input,
+.schedule-params-grid select {
+  margin-bottom: 14px;
+}
+
+@media (max-width: 639px) {
+  .schedule-params-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 /* Telefone com bandeira (flagcdn.com) + DDI + DDD + Número */
@@ -218,7 +242,8 @@ select:focus {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
-.ddi-trigger:focus {
+.ddi-trigger:focus,
+.ddi-trigger:focus-visible {
   outline: none;
   border-color: var(--border-focus);
   box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
@@ -322,6 +347,11 @@ select:focus {
   transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
 }
 
+.btn:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.18);
+}
+
 .btn:disabled {
   opacity: 0.5;
   cursor: not-allowed;
@@ -375,6 +405,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
 .panel-actions #connectTelefoneBtn.btn-icon,
@@ -402,7 +433,7 @@ select:focus {
   display: flex;
   align-items: center;
   gap: 8px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
 }
 
 .btn-sm {
@@ -818,7 +849,8 @@ tbody tr:hover {
   border-color: #a7f3d0;
 }
 
-.badge-off {
+.badge-off,
+.badge-muted {
   background: var(--danger-soft);
   color: var(--danger-text);
   border-color: #fecaca;
@@ -845,7 +877,8 @@ tbody tr:hover {
   border-color: var(--primary-border);
 }
 
-.empty-state {
+.empty-state,
+.empty-cell {
   text-align: center;
   padding: 32px 16px;
   color: var(--text-muted);
@@ -1180,6 +1213,11 @@ tbody tr:hover {
   color: var(--primary);
 }
 
+.folder-tree-toggle:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(217, 30, 42, 0.2);
+}
+
 .folder-tree-toggle:disabled {
   opacity: 0.6;
   cursor: wait;
@@ -1198,6 +1236,11 @@ tbody tr:hover {
   color: var(--text);
   cursor: pointer;
   border-radius: 4px;
+}
+
+.folder-tree-label:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(217, 30, 42, 0.2);
 }
 
 .folder-tree-node.is-selected .folder-tree-label {

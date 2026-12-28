@@ -294,6 +294,39 @@
           </table>
         </div>
       </section>
+
+      <!-- Agendamento da Carga -->
+      <section class="panel hidden" id="view-agendamento-carga">
+        <div class="panel-header">
+          <div>
+            <h2>Agendamento da Carga</h2>
+            <p>Configure rotinas recorrentes para enviar arquivos do repositório ao Knowledge do Dify.</p>
+          </div>
+          <div class="panel-actions" style="display: flex; gap: 8px; align-items: center;">
+            <button class="btn btn-primary" id="newAgendamentoBtn" type="button">+ Novo Agendamento</button>
+          </div>
+        </div>
+
+        <div class="table-wrap">
+          <table class="data-table" aria-label="Agendamentos de carga">
+            <thead>
+              <tr>
+                <th>Agendamento</th>
+                <th>Repositório</th>
+                <th>Recorrência</th>
+                <th>Regra</th>
+                <th>Status</th>
+                <th>Ações</th>
+              </tr>
+            </thead>
+            <tbody id="agendamentosTbody">
+              <tr>
+                <td colspan="6" class="empty-cell">Nenhum agendamento configurado.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
     </main>
   </div>
 
@@ -652,6 +685,102 @@
         <button class="btn btn-primary" id="btnSalvarRepositorio" type="submit">Salvar</button>
       </div>
     </form>
+  </div>
+
+  <!-- Modal Criar / Editar Agendamento da Carga -->
+  <div class="modal-backdrop hidden" id="agendamentoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="agendamentoModalTitle">
+    <form class="modal" id="agendamentoForm">
+      <div class="modal-header">
+        <h3 id="agendamentoModalTitle">Novo Agendamento</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="agendamentoModalErr"></div>
+
+      <label for="agNome">Nome do Agendamento</label>
+      <input
+        id="agNome"
+        name="nm_agendamento"
+        type="text"
+        maxlength="120"
+        placeholder="Ex.: Carga Diária Manuais"
+        required
+      />
+
+      <label for="agRepositorioId">Repositório</label>
+      <select id="agRepositorioId" name="id_configuracao_repositorio" required>
+        <option value="">Selecione um repositório...</option>
+      </select>
+      <span class="hint">Usa o site e a pasta do SharePoint configurados no repositório selecionado.</span>
+
+      <label for="agRecorrencia">Recorrência</label>
+      <select id="agRecorrencia" name="tp_recorrencia" required>
+        <option value="hourly">Por hora</option>
+        <option value="daily">Diário</option>
+        <option value="weekly">Semanal</option>
+        <option value="monthly">Mensal</option>
+      </select>
+
+      <div class="schedule-params-grid" id="agIntervaloWrap">
+        <label for="agIntervalo">A cada quantas horas</label>
+        <input id="agIntervalo" name="nr_intervalo" type="number" min="1" max="23" value="1" required />
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agMinutoHoraWrap">
+        <label for="agMinutoHora">Minuto da hora (0–59)</label>
+        <input id="agMinutoHora" name="nr_minuto_hora" type="number" min="0" max="59" value="0" />
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agDiaSemanaWrap">
+        <label for="agDiaSemana">Dia da semana</label>
+        <select id="agDiaSemana" name="nr_dia_semana">
+          <option value="1">Segunda-feira</option>
+          <option value="2">Terça-feira</option>
+          <option value="3">Quarta-feira</option>
+          <option value="4">Quinta-feira</option>
+          <option value="5">Sexta-feira</option>
+          <option value="6">Sábado</option>
+          <option value="0">Domingo</option>
+        </select>
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agDiaMesWrap">
+        <label for="agDiaMes">Dia do mês (1–31)</label>
+        <input id="agDiaMes" name="nr_dia_mes" type="number" min="1" max="31" value="1" />
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agHoraExecucaoWrap">
+        <label for="agHoraExecucao">Horário de execução</label>
+        <input id="agHoraExecucao" name="hr_execucao" type="time" value="08:00" />
+      </div>
+
+      <label class="checkbox-row" for="agAtivo">
+        <input id="agAtivo" name="is_ativo" type="checkbox" checked />
+        <span>Agendamento ativo</span>
+      </label>
+
+      <div class="modal-actions">
+        <button class="btn btn-secondary" id="cancelAgendamentoBtn" type="button">Cancelar</button>
+        <button class="btn btn-primary" id="confirmAgendamentoBtn" type="submit">Salvar</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Modal Confirmação Exclusão de Agendamento -->
+  <div class="modal-backdrop hidden" id="deleteAgendamentoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="deleteAgendamentoModalTitle">
+    <div class="modal">
+      <div class="modal-header">
+        <h3 id="deleteAgendamentoModalTitle">Excluir Agendamento</h3>
+      </div>
+
+      <div class="banner banner-err hidden" id="deleteAgendamentoModalErr"></div>
+
+      <p class="subtitle" id="deleteAgendamentoMessage">Confirma a exclusão do agendamento selecionado?</p>
+
+      <div class="modal-actions">
+        <button type="button" class="btn btn-secondary" id="cancelDeleteAgendamentoBtn">Cancelar</button>
+        <button type="button" class="btn btn-danger" id="confirmDeleteAgendamentoBtn">Excluir</button>
+      </div>
+    </div>
   </div>
 
   <!-- Modal Árvore de Pastas do SharePoint -->

@@ -32,6 +32,11 @@
   box-sizing: border-box;
 }
 
+*::selection {
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
 body {
   margin: 0;
   min-height: 100vh;
@@ -158,6 +163,7 @@ input[type="email"],
 input[type="tel"],
 input[type="number"],
 input[type="time"],
+input[type="date"],
 input[type="password"],
 input[type="search"],
 select {
@@ -170,7 +176,37 @@ select {
   color: var(--text);
   font-size: 0.94rem;
   outline: none;
+  accent-color: var(--primary);
+  color-scheme: light;
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="time"]::-webkit-calendar-picker-indicator {
+  cursor: pointer;
+  border-radius: 4px;
+  padding: 2px;
+  accent-color: var(--primary);
+}
+
+input[type="date"]::-webkit-datetime-edit-fields-wrapper:focus,
+input[type="date"]::-webkit-datetime-edit-text:focus,
+input[type="date"]::-webkit-datetime-edit-month-field:focus,
+input[type="date"]::-webkit-datetime-edit-day-field:focus,
+input[type="date"]::-webkit-datetime-edit-year-field:focus,
+input[type="date"]::-webkit-datetime-edit-month-field:hover,
+input[type="date"]::-webkit-datetime-edit-day-field:hover,
+input[type="date"]::-webkit-datetime-edit-year-field:hover {
+  background-color: var(--primary-soft);
+  color: var(--primary-hover);
+  border-radius: 3px;
+}
+
+select option:checked,
+select option:hover,
+select option:focus {
+  background-color: var(--primary);
+  color: #ffffff;
 }
 
 input::placeholder {
@@ -197,6 +233,88 @@ select:focus {
 .schedule-params-grid input,
 .schedule-params-grid select {
   margin-bottom: 14px;
+  accent-color: var(--primary);
+}
+
+/* Seletor customizado de horário (00:00–23:45) */
+.time-picker {
+  position: relative;
+  margin-bottom: 14px;
+}
+
+.time-picker-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.94rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.time-picker-trigger:focus,
+.time-picker-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
+}
+
+.time-picker-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.time-picker-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 95;
+  padding: 4px;
+}
+
+.time-picker-option {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.time-picker-option:hover,
+.time-picker-option:focus-visible {
+  outline: none;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.time-picker-option.is-selected {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.time-picker-option.is-selected:hover {
+  background: var(--primary-hover);
+  color: #ffffff;
 }
 
 @media (max-width: 639px) {

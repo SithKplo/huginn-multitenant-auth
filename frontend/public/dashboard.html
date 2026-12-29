@@ -702,7 +702,7 @@
         name="nm_agendamento"
         type="text"
         maxlength="120"
-        placeholder="Ex.: Carga Diária Manuais"
+        placeholder="Ex.: Carga Manuais"
         required
       />
 
@@ -714,43 +714,106 @@
 
       <label for="agRecorrencia">Recorrência</label>
       <select id="agRecorrencia" name="tp_recorrencia" required>
-        <option value="hourly">Por hora</option>
-        <option value="daily">Diário</option>
+        <option value="once">Não repete</option>
+        <option value="hourly">Horário</option>
         <option value="weekly">Semanal</option>
         <option value="monthly">Mensal</option>
+        <option value="yearly">Anual</option>
       </select>
 
-      <div class="schedule-params-grid" id="agIntervaloWrap">
-        <label for="agIntervalo">A cada quantas horas</label>
-        <input id="agIntervalo" name="nr_intervalo" type="number" min="1" max="23" value="1" required />
+      <div class="schedule-params-grid hidden" id="agInicioWrap">
+        <div>
+          <label for="agDataInicio">Data da execução</label>
+          <input id="agDataInicio" name="dt_inicio" type="date" />
+        </div>
+        <div>
+          <label for="agHoraInicioTrigger">Hora da execução</label>
+          <div class="time-picker" id="agHoraInicioPicker">
+            <input id="agHoraInicio" name="hr_inicio" type="hidden" value="08:00" />
+            <button
+              type="button"
+              class="time-picker-trigger"
+              id="agHoraInicioTrigger"
+              aria-haspopup="listbox"
+              aria-expanded="false"
+            >
+              <span id="agHoraInicioText">08:00</span>
+              <span class="ddi-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="time-picker-dropdown hidden" id="agHoraInicioDropdown" role="listbox" aria-label="Horários disponíveis"></div>
+          </div>
+        </div>
       </div>
 
-      <div class="schedule-params-grid hidden" id="agMinutoHoraWrap">
-        <label for="agMinutoHora">Minuto da hora (0–59)</label>
-        <input id="agMinutoHora" name="nr_minuto_hora" type="number" min="0" max="59" value="0" />
+      <div class="schedule-params-grid hidden" id="agIntervaloWrap">
+        <div>
+          <label for="agIntervalo">A cada quantas horas</label>
+          <input id="agIntervalo" name="nr_intervalo" type="number" min="1" max="168" value="1" />
+        </div>
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agMensalModoWrap">
+        <div>
+          <label for="agMensalModo">Regra mensal</label>
+          <select id="agMensalModo" name="modo_mensal">
+            <option value="dia_mes">Dia do mês</option>
+            <option value="primeiro_dia_semana">Primeiro &lt;dia da semana&gt; do mês</option>
+            <option value="ultimo_dia_semana">Último &lt;dia da semana&gt; do mês</option>
+          </select>
+        </div>
       </div>
 
       <div class="schedule-params-grid hidden" id="agDiaSemanaWrap">
-        <label for="agDiaSemana">Dia da semana</label>
-        <select id="agDiaSemana" name="nr_dia_semana">
-          <option value="1">Segunda-feira</option>
-          <option value="2">Terça-feira</option>
-          <option value="3">Quarta-feira</option>
-          <option value="4">Quinta-feira</option>
-          <option value="5">Sexta-feira</option>
-          <option value="6">Sábado</option>
-          <option value="0">Domingo</option>
-        </select>
+        <div>
+          <label for="agDiaSemana">Dia da semana</label>
+          <select id="agDiaSemana" name="nr_dia_semana">
+            <option value="1">Segunda-feira</option>
+            <option value="2">Terça-feira</option>
+            <option value="3">Quarta-feira</option>
+            <option value="4">Quinta-feira</option>
+            <option value="5">Sexta-feira</option>
+            <option value="6">Sábado</option>
+            <option value="0">Domingo</option>
+          </select>
+        </div>
       </div>
 
       <div class="schedule-params-grid hidden" id="agDiaMesWrap">
-        <label for="agDiaMes">Dia do mês (1–31)</label>
-        <input id="agDiaMes" name="nr_dia_mes" type="number" min="1" max="31" value="1" />
+        <div>
+          <label for="agDiaMes">Dia do mês (1–31)</label>
+          <input id="agDiaMes" name="nr_dia_mes" type="number" min="1" max="31" value="1" />
+        </div>
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agAnualWrap">
+        <div>
+          <label for="agMesAno">Mês</label>
+          <select id="agMesAno" name="nr_mes_ano">
+            <option value="1">Janeiro</option>
+            <option value="2">Fevereiro</option>
+            <option value="3">Março</option>
+            <option value="4">Abril</option>
+            <option value="5">Maio</option>
+            <option value="6">Junho</option>
+            <option value="7">Julho</option>
+            <option value="8">Agosto</option>
+            <option value="9">Setembro</option>
+            <option value="10">Outubro</option>
+            <option value="11">Novembro</option>
+            <option value="12">Dezembro</option>
+          </select>
+        </div>
+        <div>
+          <label for="agDiaAno">Dia do mês (1–31)</label>
+          <input id="agDiaAno" name="nr_dia_ano" type="number" min="1" max="31" value="1" />
+        </div>
       </div>
 
       <div class="schedule-params-grid hidden" id="agHoraExecucaoWrap">
-        <label for="agHoraExecucao">Horário de execução</label>
-        <input id="agHoraExecucao" name="hr_execucao" type="time" value="08:00" />
+        <div>
+          <label for="agHoraExecucao">Hora de execução</label>
+          <input id="agHoraExecucao" name="hr_execucao" type="time" value="08:00" />
+        </div>
       </div>
 
       <label class="checkbox-row" for="agAtivo">

@@ -13,10 +13,12 @@ const AGENDAMENTOS_ENDPOINT = "/api/configuracao/agendamentos";
 const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
 
 const RECORRENCIA_LABELS = {
-  hourly: "Por hora",
-  daily: "Diário",
-  weekly: "Semanal",
-  monthly: "Mensal"
+  once: "Não repete",
+  nao_repete: "Não repete",
+  por_hora: "Horário",
+  semanal: "Semanal",
+  mensal: "Mensal",
+  anual: "Anual"
 };
 
 const state = {
@@ -170,6 +172,13 @@ const els = {
   agNome: document.getElementById("agNome"),
   agRepositorioId: document.getElementById("agRepositorioId"),
   agRecorrencia: document.getElementById("agRecorrencia"),
+  agInicioWrap: document.getElementById("agInicioWrap"),
+  agDataInicio: document.getElementById("agDataInicio"),
+  agHoraInicio: document.getElementById("agHoraInicio"),
+  agHoraInicioPicker: document.getElementById("agHoraInicioPicker"),
+  agHoraInicioTrigger: document.getElementById("agHoraInicioTrigger"),
+  agHoraInicioText: document.getElementById("agHoraInicioText"),
+  agHoraInicioDropdown: document.getElementById("agHoraInicioDropdown"),
   agIntervaloWrap: document.getElementById("agIntervaloWrap"),
   agIntervalo: document.getElementById("agIntervalo"),
   agDiaSemanaWrap: document.getElementById("agDiaSemanaWrap"),
@@ -1039,18 +1048,47 @@ function renderRepositoriosTable() {
 }
 
 // --- Agendamento da Carga ---
+function normalizeRecorrenciaTipo(rawTipo) {
+  const tipoRaw = String(rawTipo ?? "once").trim().toLowerCase();
+  if (tipoRaw === "nao_repete" || tipoRaw === "manual") return "once";
+  if (tipoRaw === "hourly" || tipoRaw === "por_hora" || tipoRaw === "daily") return "hourly";
+  if (tipoRaw === "weekly" || tipoRaw === "semanal") return "weekly";
+  if (tipoRaw === "monthly" || tipoRaw === "mensal") return "monthly";
+  if (tipoRaw === "yearly" || tipoRaw === "anual") return "yearly";
+  return "once";
+}
+
+function isNaoRepeteTipo(tipo) {
+  const normalized = String(tipo || "").trim().toLowerCase();
+  return normalized === "once" || normalized === "nao_repete";
+}
+
 function normalizeAgendamentoItem(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
   const id = String(raw.id_agendamento_carga ?? raw.id ?? "").trim();
   const idRepo = String(raw.id_configuracao_repositorio ?? raw.idConfiguracaoRepositorio ?? "").trim();
   const nome = String(raw.nm_agendamento ?? raw.nmAgendamento ?? "").trim();
-  const tipoRaw = String(raw.tp_recorrencia ?? raw.tpRecorrencia ?? "daily").trim().toLowerCase();
-  const tipo = ["hourly", "daily", "weekly", "monthly"].includes(tipoRaw) ? tipoRaw : "daily";
+  const tipo = normalizeRecorrenciaTipo(raw.tp_recorrencia ?? raw.ds_tipo_recorrencia ?? "once");
 
   if (!id && !nome && !idRepo) return null;
 
-  const rawIntervalo = raw.nr_intervalo ?? raw.nrIntervalo ?? 1;
-  const intervalo = Math.max(1, Number(rawIntervalo) || 1);
+  const inicioRaw = raw.dt_inicio_execucao ?? raw.dtInicioExecucao ?? raw.dt_inicio ?? null;
+  let inicioDate = "";
+  let inicioTime = raw.hr_inicio ? String(raw.hr_inicio).slice(0, 5) : "08:00";
+  if (inicioRaw) {
+    const rawStr = String(inicioRaw).trim();
+    if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) {
+      inicioDate = rawStr;
+    } else {
+      const dt = new Date(rawStr);
+      if (!Number.isNaN(dt.getTime())) {
+        inicioDate = dt.toISOString().slice(0, 10);
+        if (!raw.hr_inicio) {
+          inicioTime = dt.toTimeString().slice(0, 5);
+        }
+      }
+    }
+  }
 
   return {
     ...raw,
@@ -1059,60 +1097,109 @@ function normalizeAgendamentoItem(raw) {
     nm_agendamento: nome,
     nm_repositorio: String(raw.nm_repositorio ?? raw.nmRepositorio ?? "").trim(),
     tp_recorrencia: tipo,
-    nr_intervalo: tipo === "hourly" ? Math.min(23, intervalo) : intervalo,
-    nr_minuto_hora:
-      raw.nr_minuto_hora !== null && raw.nr_minuto_hora !== undefined
-        ? Math.min(59, Math.max(0, Number(raw.nr_minuto_hora) || 0))
-        : 0,
+    ds_tipo_recorrencia: tipo,
+    nr_intervalo: Math.max(1, Number(raw.nr_intervalo ?? 1) || 1),
+    nr_dia_semana: raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined ? Number(raw.nr_dia_semana) : 1,
+    nr_dia_mes: raw.nr_dia_mes !== null && raw.nr_dia_mes !== undefined ? Number(raw.nr_dia_mes) : 1,
+    nr_mes_ano: raw.nr_mes_ano !== null && raw.nr_mes_ano !== undefined ? Number(raw.nr_mes_ano) : 1,
+    ds_modo_recorrencia_mensal: String(raw.ds_modo_recorrencia_mensal ?? "dia_mes").trim().toLowerCase(),
+    dt_inicio_date: inicioDate,
+    dt_inicio_time: inicioTime,
+    hr_inicio: inicioTime,
+    tm_horario_execucao: raw.tm_horario_execucao ? String(raw.tm_horario_execucao).slice(0, 5) : "08:00",
     hr_execucao: raw.hr_execucao ? String(raw.hr_execucao).slice(0, 5) : "08:00",
-    nr_dia_semana:
-      raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined
-        ? Number(raw.nr_dia_semana)
-        : 1,
-    nr_dia_mes:
-      raw.nr_dia_mes !== null && raw.nr_dia_mes !== undefined
-        ? Math.min(31, Math.max(1, Number(raw.nr_dia_mes) || 1))
-        : 1,
     is_ativo: raw.is_ativo !== undefined ? Boolean(raw.is_ativo) : true
   };
 }
 
-function syncRecorrenciaFields() {
-  const tipo = els.agRecorrencia?.value || "daily";
-  const isHourly = tipo === "hourly";
+function setHoraInicioDropdownOpen(isOpen) {
+  if (!els.agHoraInicioDropdown || !els.agHoraInicioTrigger) return;
+  if (isOpen && els.agHoraInicioTrigger.disabled) return;
+  els.agHoraInicioDropdown.classList.toggle("hidden", !isOpen);
+  els.agHoraInicioTrigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
 
-  els.agIntervaloWrap?.classList.toggle("hidden", false);
-  els.agMinutoHoraWrap?.classList.toggle("hidden", !isHourly);
-  els.agHoraExecucaoWrap?.classList.toggle("hidden", isHourly);
-  els.agDiaSemanaWrap?.classList.toggle("hidden", tipo !== "weekly");
-  els.agDiaMesWrap?.classList.toggle("hidden", tipo !== "monthly");
+  if (isOpen) {
+    const selectedBtn = els.agHoraInicioDropdown.querySelector(".time-picker-option.is-selected");
+    selectedBtn?.scrollIntoView({ block: "nearest" });
+  }
+}
+
+function applyHoraInicioValue(selectedTime = "08:00") {
+  const normalizada = String(selectedTime || "08:00").slice(0, 5);
+  const valorFinal = /^\d{2}:\d{2}$/.test(normalizada) ? normalizada : "08:00";
+
+  if (els.agHoraInicio) els.agHoraInicio.value = valorFinal;
+  if (els.agHoraInicioText) els.agHoraInicioText.textContent = valorFinal;
+
+  if (els.agHoraInicioDropdown) {
+    els.agHoraInicioDropdown.querySelectorAll(".time-picker-option").forEach((btn) => {
+      const isSelected = btn.dataset.value === valorFinal;
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+    });
+  }
+}
+
+function populateHoraInicioOptions(selectedTime = "08:00") {
+  if (!els.agHoraInicioDropdown) return;
+
+  if (els.agHoraInicioDropdown.children.length === 0) {
+    for (let totalMin = 0; totalMin < 24 * 60; totalMin += 15) {
+      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+      const mm = String(totalMin % 60).padStart(2, "0");
+      const valor = `${hh}:${mm}`;
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "time-picker-option";
+      btn.dataset.value = valor;
+      btn.setAttribute("role", "option");
+      btn.textContent = valor;
+      btn.addEventListener("click", () => {
+        applyHoraInicioValue(valor);
+        setHoraInicioDropdownOpen(false);
+        els.agHoraInicioTrigger?.focus();
+      });
+      els.agHoraInicioDropdown.appendChild(btn);
+    }
+  }
+
+  const normalizada = String(selectedTime || "08:00").slice(0, 5);
+  const existe = Array.from(els.agHoraInicioDropdown.querySelectorAll(".time-picker-option")).some(
+    (btn) => btn.dataset.value === normalizada
+  );
+  applyHoraInicioValue(existe ? normalizada : "08:00");
+}
+
+function syncRecorrenciaFields() {
+  const tipo = normalizeRecorrenciaTipo(els.agRecorrencia?.value || "once");
+  const isNaoRepete = isNaoRepeteTipo(tipo);
+
+  els.agInicioWrap?.classList.toggle("hidden", !isNaoRepete);
+  els.agIntervaloWrap?.classList.toggle("hidden", true);
+  els.agDiaSemanaWrap?.classList.toggle("hidden", true);
+  els.agDiaMesWrap?.classList.toggle("hidden", true);
+  els.agHoraExecucaoWrap?.classList.toggle("hidden", true);
+  els.agMinutoHoraWrap?.classList.toggle("hidden", true);
+
+  if (els.agDataInicio) {
+    els.agDataInicio.disabled = !isNaoRepete;
+    els.agDataInicio.required = isNaoRepete;
+  }
+
+  if (els.agHoraInicio) {
+    els.agHoraInicio.disabled = !isNaoRepete;
+  }
+  if (els.agHoraInicioTrigger) {
+    els.agHoraInicioTrigger.disabled = !isNaoRepete;
+  }
+  if (!isNaoRepete) {
+    setHoraInicioDropdownOpen(false);
+  }
 
   if (els.agIntervalo) {
-    els.agIntervalo.disabled = false;
-    els.agIntervalo.required = true;
-    els.agIntervalo.max = isHourly ? "23" : "168";
-    const current = Number(els.agIntervalo.value || 1);
-    if (isHourly && current > 23) els.agIntervalo.value = "1";
-  }
-
-  if (els.agMinutoHora) {
-    els.agMinutoHora.disabled = !isHourly;
-    els.agMinutoHora.required = isHourly;
-  }
-
-  if (els.agHoraExecucao) {
-    els.agHoraExecucao.disabled = isHourly;
-    els.agHoraExecucao.required = !isHourly;
-  }
-
-  if (els.agDiaSemana) {
-    els.agDiaSemana.disabled = tipo !== "weekly";
-    els.agDiaSemana.required = tipo === "weekly";
-  }
-
-  if (els.agDiaMes) {
-    els.agDiaMes.disabled = tipo !== "monthly";
-    els.agDiaMes.required = tipo === "monthly";
+    els.agIntervalo.disabled = true;
+    els.agIntervalo.required = false;
   }
 }
 
@@ -1142,23 +1229,33 @@ function populateAgendamentoRepositoriosSelect(selectedId = "") {
 }
 
 function formatAgendamentoRegra(ag) {
-  const tipo = String(ag.tp_recorrencia || "daily").toLowerCase();
-  const intervalo = Math.max(1, Number(ag.nr_intervalo || 1));
+  const tipo = normalizeRecorrenciaTipo(ag.tp_recorrencia || ag.ds_tipo_recorrencia || "once");
+  const dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
 
+  if (isNaoRepeteTipo(tipo)) {
+    const hora = ag.hr_inicio || ag.dt_inicio_time || "08:00";
+    return ag.dt_inicio_date ? `Única em ${ag.dt_inicio_date} às ${hora}` : "Execução única";
+  }
   if (tipo === "hourly") {
-    const min = String(Math.min(59, Math.max(0, Number(ag.nr_minuto_hora || 0)))).padStart(2, "0");
-    return `A cada ${intervalo}h (min :${min})`;
+    return `A cada ${ag.nr_intervalo}h (início ${ag.dt_inicio_date || "-"} ${ag.dt_inicio_time})`;
   }
-
-  const hora = ag.hr_execucao || "08:00";
-  if (tipo === "daily") return intervalo === 1 ? `Todo dia às ${hora}` : `A cada ${intervalo}d às ${hora}`;
   if (tipo === "weekly") {
-    const dias = ["Dom", "Seg", "Ter", "Qua", "Qui", "Sex", "Sáb"];
     const dia = dias[Number(ag.nr_dia_semana ?? 1)] || "Seg";
-    return intervalo === 1 ? `Semanal (${dia}) às ${hora}` : `A cada ${intervalo} sem. (${dia}) às ${hora}`;
+    return `Toda ${dia} às ${ag.hr_execucao || ag.tm_horario_execucao || "08:00"}`;
   }
-  const diaMes = Math.min(31, Math.max(1, Number(ag.nr_dia_mes || 1)));
-  return intervalo === 1 ? `Mensal (dia ${diaMes}) às ${hora}` : `A cada ${intervalo} mês(es), dia ${diaMes} às ${hora}`;
+  if (tipo === "monthly") {
+    const hora = ag.hr_execucao || ag.tm_horario_execucao || "08:00";
+    if (ag.ds_modo_recorrencia_mensal === "primeiro_dia_semana") {
+      return `1º(a) ${dias[Number(ag.nr_dia_semana ?? 1)]} do mês às ${hora}`;
+    }
+    if (ag.ds_modo_recorrencia_mensal === "ultimo_dia_semana") {
+      return `Último(a) ${dias[Number(ag.nr_dia_semana ?? 1)]} do mês às ${hora}`;
+    }
+    return `Dia ${ag.nr_dia_mes || 1} do mês às ${hora}`;
+  }
+  const mes = String(ag.nr_mes_ano || 1).padStart(2, "0");
+  const dia = String(ag.nr_dia_mes || 1).padStart(2, "0");
+  return `Todo ${dia}/${mes} às ${ag.hr_execucao || ag.tm_horario_execucao || "08:00"}`;
 }
 
 function renderAgendamentosTable() {
@@ -1179,10 +1276,11 @@ function renderAgendamentosTable() {
     const tr = document.createElement("tr");
     const repoNome = ag.nm_repositorio || repoMap.get(String(ag.id_configuracao_repositorio)) || "Repositório não encontrado";
     const ativo = ag.is_ativo !== false;
+    const tipo = normalizeRecorrenciaTipo(ag.tp_recorrencia || ag.ds_tipo_recorrencia || "once");
 
     tr.appendChild(createTextCell(ag.nm_agendamento || "-"));
     tr.appendChild(createTextCell(repoNome));
-    tr.appendChild(createTextCell(RECORRENCIA_LABELS[ag.tp_recorrencia] || ag.tp_recorrencia || "-"));
+    tr.appendChild(createTextCell(RECORRENCIA_LABELS[tipo] || tipo || "-"));
     tr.appendChild(createTextCell(formatAgendamentoRegra(ag)));
     tr.appendChild(createStatusBadge(ativo, "Ativo", "Inativo"));
 
@@ -1240,6 +1338,7 @@ async function openAgendamentoModal(ag = null) {
 
   state.editingAgendamentoId = ag?.id_agendamento_carga || null;
   setModalError(els.agendamentoModalErr, null);
+  setHoraInicioDropdownOpen(false);
 
   if (els.agendamentoModalTitle) {
     els.agendamentoModalTitle.textContent = ag ? "Editar Agendamento" : "Novo Agendamento";
@@ -1247,8 +1346,15 @@ async function openAgendamentoModal(ag = null) {
 
   populateAgendamentoRepositoriosSelect(ag?.id_configuracao_repositorio || "");
 
+  const horaInicial = ag?.hr_inicio || ag?.dt_inicio_time || "08:00";
+  populateHoraInicioOptions(horaInicial);
+
+  const tipoInicial = normalizeRecorrenciaTipo(ag?.tp_recorrencia ?? ag?.ds_tipo_recorrencia ?? "once");
+  const hojeIso = new Date().toISOString().slice(0, 10);
+
   if (els.agNome) els.agNome.value = ag?.nm_agendamento || "";
-  if (els.agRecorrencia) els.agRecorrencia.value = ag?.tp_recorrencia || "daily";
+  if (els.agRecorrencia) els.agRecorrencia.value = tipoInicial;
+  if (els.agDataInicio) els.agDataInicio.value = ag?.dt_inicio_date || hojeIso;
   if (els.agIntervalo) els.agIntervalo.value = String(ag?.nr_intervalo ?? 1);
   if (els.agDiaSemana) els.agDiaSemana.value = String(ag?.nr_dia_semana ?? 1);
   if (els.agDiaMes) els.agDiaMes.value = String(ag?.nr_dia_mes ?? 1);
@@ -1262,6 +1368,7 @@ async function openAgendamentoModal(ag = null) {
 }
 
 function closeAgendamentoModal() {
+  setHoraInicioDropdownOpen(false);
   els.agendamentoModalBackdrop?.classList.add("hidden");
   setModalError(els.agendamentoModalErr, null);
   state.editingAgendamentoId = null;
@@ -2718,6 +2825,12 @@ function handleEscapeKeydown(ev) {
     els.uDdiTrigger?.focus();
     return;
   }
+  if (els.agHoraInicioDropdown && !els.agHoraInicioDropdown.classList.contains("hidden")) {
+    ev.preventDefault();
+    setHoraInicioDropdownOpen(false);
+    els.agHoraInicioTrigger?.focus();
+    return;
+  }
   if (isModalVisible(els.folderTreeModalBackdrop)) {
     ev.preventDefault();
     closeFolderTreeModal();
@@ -2794,10 +2907,21 @@ els.uDdiSearch?.addEventListener("input", (ev) => {
   renderDdiOptionsList(ev.target.value);
 });
 
+els.agHoraInicioTrigger?.addEventListener("click", () => {
+  const willOpen = els.agHoraInicioDropdown?.classList.contains("hidden");
+  setHoraInicioDropdownOpen(Boolean(willOpen));
+});
+
 document.addEventListener("click", (ev) => {
-  if (!els.uDdiPicker || els.uDdiDropdown?.classList.contains("hidden")) return;
-  if (!els.uDdiPicker.contains(ev.target)) {
-    setDdiDropdownOpen(false);
+  if (els.uDdiPicker && !els.uDdiDropdown?.classList.contains("hidden")) {
+    if (!els.uDdiPicker.contains(ev.target)) {
+      setDdiDropdownOpen(false);
+    }
+  }
+  if (els.agHoraInicioPicker && !els.agHoraInicioDropdown?.classList.contains("hidden")) {
+    if (!els.agHoraInicioPicker.contains(ev.target)) {
+      setHoraInicioDropdownOpen(false);
+    }
   }
 });
 
@@ -3304,16 +3428,21 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
     return;
   }
 
-  const tipo = els.agRecorrencia?.value || "daily";
+  const tipo = normalizeRecorrenciaTipo(els.agRecorrencia?.value || "once");
+  const isNaoRepete = isNaoRepeteTipo(tipo);
   const rawIntervalo = Math.max(1, Number(els.agIntervalo?.value || 1));
+  const dtInicio = (els.agDataInicio?.value || "").trim() || null;
+  const hrInicio = (els.agHoraInicio?.value || "08:00").trim() || "08:00";
 
   const payload = {
     nm_agendamento: (els.agNome?.value || "").trim(),
     id_configuracao_repositorio: (els.agRepositorioId?.value || "").trim(),
     tp_recorrencia: tipo,
+    dt_inicio: isNaoRepete ? dtInicio : null,
+    hr_inicio: isNaoRepete ? hrInicio : null,
     nr_intervalo: tipo === "hourly" ? Math.min(23, rawIntervalo) : rawIntervalo,
     nr_minuto_hora: tipo === "hourly" ? Math.min(59, Math.max(0, Number(els.agMinutoHora?.value || 0))) : null,
-    hr_execucao: tipo !== "hourly" ? (els.agHoraExecucao?.value || "08:00") : null,
+    hr_execucao: !isNaoRepete && tipo !== "hourly" ? (els.agHoraExecucao?.value || "08:00") : null,
     nr_dia_semana: tipo === "weekly" ? Number(els.agDiaSemana?.value ?? 1) : null,
     nr_dia_mes: tipo === "monthly" ? Math.min(31, Math.max(1, Number(els.agDiaMes?.value || 1))) : null,
     is_ativo: Boolean(els.agAtivo?.checked)
@@ -3321,6 +3450,11 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
 
   if (!payload.nm_agendamento || !payload.id_configuracao_repositorio) {
     setModalError(els.agendamentoModalErr, "Informe o nome do agendamento e selecione um repositório.");
+    return;
+  }
+
+  if (isNaoRepete && (!payload.dt_inicio || !payload.hr_inicio)) {
+    setModalError(els.agendamentoModalErr, "Informe a data e a hora da execução.");
     return;
   }
 
@@ -3429,6 +3563,7 @@ async function init() {
   renderConfiguracaoSummary();
   renderRepositoriosTable();
   renderAgendamentosTable();
+  populateHoraInicioOptions("08:00");
   loadWorldDdiCountries();
 
   try {

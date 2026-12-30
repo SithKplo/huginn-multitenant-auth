@@ -236,6 +236,197 @@ select:focus {
   accent-color: var(--primary);
 }
 
+#agMensalWrap {
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.monthly-config-box {
+  grid-column: 1 / -1;
+  padding: 12px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  background: var(--surface-alt);
+}
+
+.monthly-mode-row {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.monthly-mode-option,
+.monthly-mode-checkbox {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  color: var(--text-label);
+  cursor: pointer;
+}
+
+.monthly-relative-select-wrap {
+  margin-bottom: 12px;
+}
+
+.monthly-relative-select-wrap select,
+.monthly-relative-select-wrap .custom-select-wrapper {
+  margin-bottom: 0;
+}
+
+/* Mesmo estilo visual do checkbox "Agendamento ativo" (vermelho #d91e2a) */
+.checkbox-row input[type="checkbox"],
+.monthly-mode-option input[type="checkbox"],
+.monthly-mode-checkbox input[type="checkbox"] {
+  appearance: none;
+  -webkit-appearance: none;
+  position: relative;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 18px;
+  margin: 0;
+  border: 1.5px solid var(--primary);
+  border-radius: 4px;
+  background-color: #ffffff;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+  accent-color: var(--primary);
+  color-scheme: light;
+  cursor: pointer;
+  transition: background-color 0.14s ease, border-color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.checkbox-row input[type="checkbox"]:checked,
+.monthly-mode-option input[type="checkbox"]:checked,
+.monthly-mode-checkbox input[type="checkbox"]:checked {
+  background-color: var(--primary);
+  border-color: var(--primary);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3.5 8.5l3 3 6-7'/%3E%3C/svg%3E");
+}
+
+.checkbox-row input[type="checkbox"]:focus-visible,
+.monthly-mode-option input[type="checkbox"]:focus-visible,
+.monthly-mode-checkbox input[type="checkbox"]:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.22);
+}
+
+.checkbox-row input[type="checkbox"]:disabled,
+.monthly-mode-option input[type="checkbox"]:disabled,
+.monthly-mode-checkbox input[type="checkbox"]:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.monthly-relative-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0 12px;
+}
+
+.monthly-relative-grid > div {
+  min-width: 0;
+}
+
+.weekly-days-field {
+  grid-column: 1 / -1;
+  margin-bottom: 14px;
+}
+
+.weekly-days-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.weekly-day-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 9px 4px;
+  margin-bottom: 0;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text-label);
+  font-size: 0.84rem;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+
+.weekly-day-chip input[type="checkbox"] {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  pointer-events: none;
+}
+
+.weekly-day-chip:hover {
+  border-color: var(--primary-border);
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.weekly-day-chip:has(input[type="checkbox"]:checked),
+.weekly-day-chip.is-selected {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #ffffff;
+}
+
+.weekly-day-chip:has(input[type="checkbox"]:focus-visible) {
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.18);
+}
+
+@media (max-width: 520px) {
+  .weekly-days-grid {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+
+  .monthly-relative-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.hourly-repeat-field {
+  grid-column: 1 / -1;
+}
+
+.hourly-repeat-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.hourly-repeat-row select,
+.hourly-repeat-row .custom-select-wrapper {
+  width: 110px;
+  flex: 0 0 110px;
+  margin-bottom: 0;
+}
+
+.hourly-repeat-suffix {
+  font-size: 0.92rem;
+  font-weight: 500;
+  color: var(--text-label);
+  white-space: nowrap;
+}
+
 /* Seletor customizado de horário (00:00–23:45) */
 .time-picker {
   position: relative;
@@ -315,6 +506,117 @@ select:focus {
 .time-picker-option.is-selected:hover {
   background: var(--primary-hover);
   color: #ffffff;
+}
+
+/* Seletor customizado genérico para todos os <select> dentro de modais e toolbars */
+.custom-select-native {
+  position: absolute !important;
+  width: 1px !important;
+  height: 1px !important;
+  padding: 0 !important;
+  margin: -1px !important;
+  overflow: hidden !important;
+  clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important;
+  border: 0 !important;
+  pointer-events: none !important;
+}
+
+.custom-select-wrapper {
+  position: relative;
+  width: 100%;
+  margin-bottom: 14px;
+}
+
+.custom-select-trigger {
+  width: 100%;
+  padding: 10px 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  background: #ffffff;
+  color: var(--text);
+  font-size: 0.94rem;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.custom-select-trigger-text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.custom-select-trigger:focus,
+.custom-select-trigger[aria-expanded="true"] {
+  outline: none;
+  border-color: var(--border-focus);
+  box-shadow: 0 0 0 3px rgba(217, 30, 42, 0.12);
+}
+
+.custom-select-trigger:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  background: var(--surface-alt);
+}
+
+.custom-select-dropdown {
+  position: absolute;
+  top: calc(100% + 4px);
+  left: 0;
+  right: 0;
+  max-height: 220px;
+  overflow-y: auto;
+  background: #ffffff;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  box-shadow: var(--shadow-lg);
+  z-index: 96;
+  padding: 4px;
+}
+
+.custom-select-option {
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  font-size: 0.9rem;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background-color 0.12s ease, color 0.12s ease;
+}
+
+.custom-select-option:hover,
+.custom-select-option:focus-visible {
+  outline: none;
+  background: var(--primary-soft);
+  color: var(--primary-hover);
+}
+
+.custom-select-option.is-selected {
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.custom-select-option.is-selected:hover {
+  background: var(--primary-hover);
+  color: #ffffff;
+}
+
+.custom-select-option:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }
 
 @media (max-width: 639px) {
@@ -742,7 +1044,8 @@ select:focus {
   margin-bottom: 0;
 }
 
-.toolbar select {
+.toolbar select,
+.toolbar .custom-select-wrapper {
   width: auto;
   min-width: 160px;
   margin-bottom: 0;
@@ -1047,11 +1350,27 @@ tbody tr:hover {
   box-shadow: var(--shadow-lg);
 }
 
+.modal-lg {
+  max-width: 820px;
+}
+
 .modal-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
   margin-bottom: 16px;
+}
+
+.modal-tabs .btn.active {
+  background: var(--primary);
+  color: #ffffff;
+  border-color: var(--primary);
+}
+
+.modal-tabs .btn.active:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+  color: #ffffff;
 }
 
 .hint {
@@ -1150,13 +1469,6 @@ tbody tr:hover {
   gap: 10px;
   margin: 4px 0 18px;
   cursor: pointer;
-}
-
-.checkbox-row input[type="checkbox"] {
-  width: 17px;
-  height: 17px;
-  margin: 0;
-  accent-color: var(--primary);
 }
 
 .modal-actions {

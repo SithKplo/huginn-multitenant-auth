@@ -15,15 +15,33 @@ const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
 const RECORRENCIA_LABELS = {
   once: "Não repete",
   nao_repete: "Não repete",
+  hourly: "Horário",
   por_hora: "Horário",
+  daily: "Diário",
+  diario: "Diário",
+  weekly: "Semanal",
   semanal: "Semanal",
+  monthly: "Mensal",
   mensal: "Mensal",
+  yearly: "Anual",
   anual: "Anual"
+};
+
+const DIAS_SEMANA_ORDER = [1, 2, 3, 4, 5, 6, 0];
+const DIAS_SEMANA_CURTOS = {
+  0: "dom",
+  1: "2ª",
+  2: "3ª",
+  3: "4ª",
+  4: "5ª",
+  5: "6ª",
+  6: "sáb"
 };
 
 const state = {
   session: null,
   activeTab: "overview",
+  configModalSection: "comunicacao",
   usuarios: [],
   empresas: [],
   repositorios: [],
@@ -146,6 +164,7 @@ const els = {
   cancelDeleteEmpresaBtn: document.getElementById("cancelDeleteEmpresaBtn"),
   confirmDeleteEmpresaBtn: document.getElementById("confirmDeleteEmpresaBtn"),
 
+  viewConfiguracao: document.getElementById("view-configuracao"),
   viewConfiguracaoRepositorio: document.getElementById("view-configuracao-repositorio"),
   newConfiguracaoBtn: document.getElementById("newConfiguracaoBtn"),
   connectTelefoneBtn: document.getElementById("connectTelefoneBtn"),
@@ -156,12 +175,16 @@ const els = {
   cfgIntegracao: document.getElementById("cfgIntegracao"),
 
   newRepositorioBtn: document.getElementById("newRepositorioBtn"),
+  modalNewRepositorioBtn: document.getElementById("modalNewRepositorioBtn"),
   repositoriosTbody: document.getElementById("repositoriosTbody"),
+  modalRepositoriosTbody: document.getElementById("modalRepositoriosTbody"),
 
-  // Agendamento da Carga
   viewAgendamentoCarga: document.getElementById("view-agendamento-carga"),
   newAgendamentoBtn: document.getElementById("newAgendamentoBtn"),
+  modalNewAgendamentoBtn: document.getElementById("modalNewAgendamentoBtn"),
   agendamentosTbody: document.getElementById("agendamentosTbody"),
+  modalAgendamentosTbody: document.getElementById("modalAgendamentosTbody"),
+
   agendamentoModalBackdrop: document.getElementById("agendamentoModalBackdrop"),
   agendamentoModalTitle: document.getElementById("agendamentoModalTitle"),
   agendamentoModalErr: document.getElementById("agendamentoModalErr"),
@@ -172,8 +195,23 @@ const els = {
   agNome: document.getElementById("agNome"),
   agRepositorioId: document.getElementById("agRepositorioId"),
   agRecorrencia: document.getElementById("agRecorrencia"),
+  agDiasSemanaWrap: document.getElementById("agDiasSemanaWrap"),
+  agDiasSemanaGroup: document.getElementById("agDiasSemanaGroup"),
+  agMensalWrap: document.getElementById("agMensalWrap"),
+  agMensalDiaFixo: document.getElementById("agMensalDiaFixo"),
+  agMensalDiaRelativo: document.getElementById("agMensalDiaRelativo"),
+  agMensalFixoWrap: document.getElementById("agMensalFixoWrap"),
+  agIntervaloMeses: document.getElementById("agIntervaloMeses"),
+  agIntervaloMesesSuffix: document.getElementById("agIntervaloMesesSuffix"),
+  agMensalRelativoWrap: document.getElementById("agMensalRelativoWrap"),
+  agIntervaloMesesRelativo: document.getElementById("agIntervaloMesesRelativo"),
+  agIntervaloMesesRelativoSuffix: document.getElementById("agIntervaloMesesRelativoSuffix"),
+  agMensalPosicao: document.getElementById("agMensalPosicao"),
+  agMensalDiasSemanaGroup: document.getElementById("agMensalDiasSemanaGroup"),
   agInicioWrap: document.getElementById("agInicioWrap"),
+  agDataInicioLabel: document.getElementById("agDataInicioLabel"),
   agDataInicio: document.getElementById("agDataInicio"),
+  agHoraInicioLabel: document.getElementById("agHoraInicioLabel"),
   agHoraInicio: document.getElementById("agHoraInicio"),
   agHoraInicioPicker: document.getElementById("agHoraInicioPicker"),
   agHoraInicioTrigger: document.getElementById("agHoraInicioTrigger"),
@@ -181,6 +219,7 @@ const els = {
   agHoraInicioDropdown: document.getElementById("agHoraInicioDropdown"),
   agIntervaloWrap: document.getElementById("agIntervaloWrap"),
   agIntervalo: document.getElementById("agIntervalo"),
+  agIntervaloSuffix: document.getElementById("agIntervaloSuffix"),
   agDiaSemanaWrap: document.getElementById("agDiaSemanaWrap"),
   agDiaSemana: document.getElementById("agDiaSemana"),
   agDiaMesWrap: document.getElementById("agDiaMesWrap"),
@@ -269,20 +308,26 @@ const els = {
   toggleSidebarBtn: document.getElementById("toggleSidebarBtn")
 };
 
+function getEl(key, id) {
+  return els[key] || document.getElementById(id);
+}
+
 function isModalVisible(backdropEl) {
   return Boolean(backdropEl && !backdropEl.classList.contains("hidden"));
 }
 
 function showBanner(type, text) {
-  if (!els.globalBanner) return;
-  els.globalBanner.textContent = text;
-  els.globalBanner.className = `banner ${type === "ok" ? "banner-ok" : "banner-err"}`;
+  const banner = getEl("globalBanner", "globalBanner");
+  if (!banner) return;
+  banner.textContent = text;
+  banner.className = `banner ${type === "ok" ? "banner-ok" : "banner-err"}`;
 }
 
 function hideBanner() {
-  if (!els.globalBanner) return;
-  els.globalBanner.className = "banner hidden";
-  els.globalBanner.textContent = "";
+  const banner = getEl("globalBanner", "globalBanner");
+  if (!banner) return;
+  banner.className = "banner hidden";
+  banner.textContent = "";
 }
 
 function setModalError(el, message) {
@@ -372,7 +417,6 @@ function isValidCnpj(value) {
   return digit2 === Number(digits[13]);
 }
 
-// DDI + Bandeiras
 const FALLBACK_DDI_COUNTRIES = [
   { code: "+55", iso2: "br", country: "Brasil" },
   { code: "+49", iso2: "de", country: "Alemanha" },
@@ -816,9 +860,9 @@ function canShowConnectTelefoneButton(cfg) {
 }
 
 function syncConfiguracaoActionButtons(cfg) {
-  const btnNova = els.newConfiguracaoBtn || document.getElementById("newConfiguracaoBtn");
-  const btnConnect = els.connectTelefoneBtn || document.getElementById("connectTelefoneBtn");
-  const btnExcluir = els.delConfiguracaoBtn || document.getElementById("delConfiguracaoBtn");
+  const btnNova = getEl("newConfiguracaoBtn", "newConfiguracaoBtn");
+  const btnConnect = getEl("connectTelefoneBtn", "connectTelefoneBtn");
+  const btnExcluir = getEl("delConfiguracaoBtn", "delConfiguracaoBtn");
 
   const aguardandoCriacao = isAguardandoCriacaoStatus(cfg);
   const showConnect = canShowConnectTelefoneButton(cfg);
@@ -829,7 +873,7 @@ function syncConfiguracaoActionButtons(cfg) {
 }
 
 function renderOverviewStatus(cfg = state.configuracaoAtual) {
-  const badgeEl = els.ovStatusConexao || document.getElementById("ovStatusConexao");
+  const badgeEl = getEl("ovStatusConexao", "ovStatusConexao");
   if (!badgeEl) return;
 
   const status = cfg ? normalizeConfigStatus(cfg) : "Aguardando criação";
@@ -848,10 +892,10 @@ function renderConfiguracaoSummary(cfg = null) {
   const activeCfg = cfg ?? state.configuracaoAtual;
   renderOverviewStatus(activeCfg);
 
-  const elEmpresa = els.cfgEmpresaNome || document.getElementById("cfgEmpresaNome");
-  const elInstancia = els.cfgInstanciaNome || document.getElementById("cfgInstanciaNome");
-  const elStatus = els.cfgStatusConexao || document.getElementById("cfgStatusConexao");
-  const elIntegracao = els.cfgIntegracao || document.getElementById("cfgIntegracao");
+  const elEmpresa = getEl("cfgEmpresaNome", "cfgEmpresaNome");
+  const elInstancia = getEl("cfgInstanciaNome", "cfgInstanciaNome");
+  const elStatus = getEl("cfgStatusConexao", "cfgStatusConexao");
+  const elIntegracao = getEl("cfgIntegracao", "cfgIntegracao");
 
   const empresa = state.session?.empresa;
   if (elEmpresa) {
@@ -882,6 +926,33 @@ function renderConfiguracaoSummary(cfg = null) {
 function canManageConfiguracao() {
   const role = String(state.session?.usuario?.ds_role_usuario || "").toLowerCase();
   return role === "superadmin" || role === "admin";
+}
+
+function switchConfiguracaoModalSection(section = "comunicacao") {
+  const modal = getEl("configuracaoModalBackdrop", "configuracaoModalBackdrop");
+  if (!modal) return;
+
+  const validSections = new Set(["comunicacao", "repositorio", "agendamento"]);
+  const target = validSections.has(section) ? section : "comunicacao";
+  state.configModalSection = target;
+
+  modal.querySelectorAll("[data-config-section]").forEach((btn) => {
+    const isActive = btn.dataset.configSection === target;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", isActive ? "true" : "false");
+  });
+
+  modal.querySelectorAll("[data-config-panel]").forEach((panel) => {
+    panel.classList.toggle("hidden", panel.dataset.configPanel !== target);
+  });
+
+  if (target === "repositorio") {
+    renderRepositoriosTable();
+    carregarViewRepositorio();
+  } else if (target === "agendamento") {
+    renderAgendamentosTable();
+    carregarViewAgendamentos();
+  }
 }
 
 function extractSharePointSitePath(rawPathOrUrl) {
@@ -930,7 +1001,6 @@ function getEffectiveSharePointSiteId() {
   return fromSelect || fromState || fromInput || "";
 }
 
-// --- Configuração Repositório ---
 function normalizeRepositorioItem(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
 
@@ -941,7 +1011,7 @@ function normalizeRepositorioItem(raw) {
   const azureClientId = String(raw.id_azure_client ?? "").trim();
   const azureScope = String(raw.id_azure_scope ?? "").trim();
   const hasAzureClientSecret = Boolean(raw.has_azure_client_secret ?? false);
-  const sharepointSiteId = String(raw.ds_sharepoint_hostname ?? "").trim();
+  const sharepointSiteId = String(raw.ds_sharepoint_hostname ?? raw.id_sharepoint_site ?? "").trim();
   const sharepointSite = String(raw.ds_sharepoint_site ?? "").trim();
   const sharepointDriveId = String(raw.ds_sharepoint_drive_id ?? "").trim();
   const sharepointFolderId = String(raw.ds_sharepoint_folder_id ?? "").trim();
@@ -1001,13 +1071,11 @@ function normalizeRepositoriosList(rawResp) {
   return arr.map(normalizeRepositorioItem).filter(Boolean);
 }
 
-function renderRepositoriosTable() {
-  if (!els.repositoriosTbody) return;
-  const list = Array.isArray(state.repositorios) ? state.repositorios : [];
-
-  els.repositoriosTbody.replaceChildren();
+function renderRepositoriosIntoTbody(tbody, list) {
+  if (!tbody) return;
+  tbody.replaceChildren();
   if (list.length === 0) {
-    els.repositoriosTbody.appendChild(createEmptyRow(5, "Nenhum repositório configurado."));
+    tbody.appendChild(createEmptyRow(5, "Nenhum repositório configurado."));
     return;
   }
 
@@ -1043,15 +1111,21 @@ function renderRepositoriosTable() {
     actionTd.appendChild(deleteBtn);
 
     tr.appendChild(actionTd);
-    els.repositoriosTbody.appendChild(tr);
+    tbody.appendChild(tr);
   });
 }
 
-// --- Agendamento da Carga ---
+function renderRepositoriosTable() {
+  const list = Array.isArray(state.repositorios) ? state.repositorios : [];
+  renderRepositoriosIntoTbody(getEl("repositoriosTbody", "repositoriosTbody"), list);
+  renderRepositoriosIntoTbody(getEl("modalRepositoriosTbody", "modalRepositoriosTbody"), list);
+}
+
 function normalizeRecorrenciaTipo(rawTipo) {
   const tipoRaw = String(rawTipo ?? "once").trim().toLowerCase();
   if (tipoRaw === "nao_repete" || tipoRaw === "manual") return "once";
-  if (tipoRaw === "hourly" || tipoRaw === "por_hora" || tipoRaw === "daily") return "hourly";
+  if (tipoRaw === "hourly" || tipoRaw === "por_hora") return "hourly";
+  if (tipoRaw === "daily" || tipoRaw === "diario") return "daily";
   if (tipoRaw === "weekly" || tipoRaw === "semanal") return "weekly";
   if (tipoRaw === "monthly" || tipoRaw === "mensal") return "monthly";
   if (tipoRaw === "yearly" || tipoRaw === "anual") return "yearly";
@@ -1061,6 +1135,127 @@ function normalizeRecorrenciaTipo(rawTipo) {
 function isNaoRepeteTipo(tipo) {
   const normalized = String(tipo || "").trim().toLowerCase();
   return normalized === "once" || normalized === "nao_repete";
+}
+
+function normalizeDiasSemana(rawDias, fallbackDiaSemana = null) {
+  const validDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+  const source = Array.isArray(rawDias)
+    ? rawDias
+    : typeof rawDias === "string"
+      ? rawDias.split(",")
+      : [];
+
+  const parsed = new Set();
+  source.forEach((item) => {
+    const num = Number(String(item ?? "").trim());
+    if (validDays.has(num)) parsed.add(num);
+  });
+
+  if (parsed.size === 0 && fallbackDiaSemana !== null && fallbackDiaSemana !== undefined && fallbackDiaSemana !== "") {
+    const num = Number(fallbackDiaSemana);
+    if (validDays.has(num)) parsed.add(num);
+  }
+
+  return DIAS_SEMANA_ORDER.filter((d) => parsed.has(d));
+}
+
+function syncWeeklyDayChips() {
+  if (!els.agDiasSemanaGroup) return;
+  els.agDiasSemanaGroup.querySelectorAll(".weekly-day-chip").forEach((chip) => {
+    const input = chip.querySelector('input[type="checkbox"]');
+    chip.classList.toggle("is-selected", Boolean(input?.checked));
+  });
+}
+
+function setSelectedWeeklyDays(days = []) {
+  if (!els.agDiasSemanaGroup) return;
+  const selectedSet = new Set(normalizeDiasSemana(days));
+  els.agDiasSemanaGroup.querySelectorAll('input[type="checkbox"][name="dias_semana"]').forEach((input) => {
+    const dayNum = Number(input.value);
+    input.checked = selectedSet.has(dayNum);
+  });
+  syncWeeklyDayChips();
+}
+
+function getSelectedWeeklyDays() {
+  if (!els.agDiasSemanaGroup) return [];
+  const selected = new Set();
+  els.agDiasSemanaGroup.querySelectorAll('input[type="checkbox"][name="dias_semana"]:checked').forEach((input) => {
+    const dayNum = Number(input.value);
+    if ([0, 1, 2, 3, 4, 5, 6].includes(dayNum)) selected.add(dayNum);
+  });
+  return DIAS_SEMANA_ORDER.filter((d) => selected.has(d));
+}
+
+function syncMonthlyDayChips() {
+  if (!els.agMensalDiasSemanaGroup) return;
+  els.agMensalDiasSemanaGroup.querySelectorAll(".weekly-day-chip").forEach((chip) => {
+    const input = chip.querySelector('input[type="checkbox"]');
+    chip.classList.toggle("is-selected", Boolean(input?.checked));
+  });
+}
+
+function setSelectedMonthlyDay(day = null) {
+  if (!els.agMensalDiasSemanaGroup) return;
+  const validDays = new Set([0, 1, 2, 3, 4, 5, 6]);
+  const target = day !== null && day !== undefined && day !== "" ? Number(day) : null;
+  const selectedDay = target !== null && validDays.has(target) ? target : null;
+
+  els.agMensalDiasSemanaGroup.querySelectorAll('input[type="checkbox"][name="mensal_dia_semana"]').forEach((input) => {
+    const dayNum = Number(input.value);
+    input.checked = selectedDay !== null && dayNum === selectedDay;
+  });
+  syncMonthlyDayChips();
+}
+
+function getSelectedMonthlyDay() {
+  if (!els.agMensalDiasSemanaGroup) return null;
+  const checked = els.agMensalDiasSemanaGroup.querySelector('input[type="checkbox"][name="mensal_dia_semana"]:checked');
+  if (!checked) return null;
+  const dayNum = Number(checked.value);
+  return [0, 1, 2, 3, 4, 5, 6].includes(dayNum) ? dayNum : null;
+}
+
+function updateIntervaloSuffix() {
+  if (els.agIntervaloSuffix && els.agIntervalo) {
+    const val = Number(els.agIntervalo.value || 1);
+    els.agIntervaloSuffix.textContent = val === 1 ? "hora" : "horas";
+  }
+  if (els.agIntervaloMesesSuffix && els.agIntervaloMeses) {
+    const val = Number(els.agIntervaloMeses.value || 1);
+    els.agIntervaloMesesSuffix.textContent = val === 1 ? "mês" : "meses";
+  }
+  if (els.agIntervaloMesesRelativoSuffix && els.agIntervaloMesesRelativo) {
+    const val = Number(els.agIntervaloMesesRelativo.value || 1);
+    els.agIntervaloMesesRelativoSuffix.textContent = val === 1 ? "mês" : "meses";
+  }
+}
+
+function setMonthlyMode(mode = "fixed") {
+  const isRelative = mode === "relative";
+  if (els.agMensalDiaFixo) els.agMensalDiaFixo.checked = !isRelative;
+  if (els.agMensalDiaRelativo) els.agMensalDiaRelativo.checked = isRelative;
+
+  const isMonthlyActive = normalizeRecorrenciaTipo(els.agRecorrencia?.value || "once") === "monthly";
+  els.agMensalFixoWrap?.classList.toggle("hidden", !isMonthlyActive || isRelative);
+  els.agMensalRelativoWrap?.classList.toggle("hidden", !isMonthlyActive || !isRelative);
+
+  if (els.agIntervaloMeses) els.agIntervaloMeses.disabled = !isMonthlyActive || isRelative;
+  if (els.agIntervaloMesesRelativo) els.agIntervaloMesesRelativo.disabled = !isMonthlyActive || !isRelative;
+  if (els.agMensalPosicao) els.agMensalPosicao.disabled = !isMonthlyActive || !isRelative;
+  if (els.agMensalDiasSemanaGroup) {
+    els.agMensalDiasSemanaGroup.querySelectorAll('input[type="checkbox"]').forEach((input) => {
+      input.disabled = !isMonthlyActive || !isRelative;
+    });
+  }
+}
+
+function extractDayOfMonthFromDate(dateStr) {
+  const raw = String(dateStr || "").trim();
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(raw);
+  if (!match) return null;
+  const day = Number(match[3]);
+  return day >= 1 && day <= 31 ? day : null;
 }
 
 function normalizeAgendamentoItem(raw) {
@@ -1083,12 +1278,33 @@ function normalizeAgendamentoItem(raw) {
       const dt = new Date(rawStr);
       if (!Number.isNaN(dt.getTime())) {
         inicioDate = dt.toISOString().slice(0, 10);
-        if (!raw.hr_inicio) {
-          inicioTime = dt.toTimeString().slice(0, 5);
-        }
+        if (!raw.hr_inicio) inicioTime = dt.toTimeString().slice(0, 5);
       }
     }
   }
+
+  const fallbackDiaSemana =
+    raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined ? Number(raw.nr_dia_semana) : 1;
+  const diasSemana = normalizeDiasSemana(
+    raw.dias_semana ?? raw.nr_dias_semana ?? raw.diasSemana,
+    tipo === "weekly" ? fallbackDiaSemana : null
+  );
+
+  const rawModoMensal = String(raw.ds_modo_recorrencia_mensal ?? raw.modo_mensal ?? "").trim().toLowerCase();
+  const isRelativoMensal =
+    rawModoMensal === "relative" ||
+    rawModoMensal === "relativo" ||
+    rawModoMensal === "primeiro_dia_semana" ||
+    rawModoMensal === "ultimo_dia_semana";
+
+  const posicaoMensalRaw = String(raw.ds_posicao_mensal ?? "").trim().toLowerCase();
+  const posicaoMensal =
+    posicaoMensalRaw === "first" || rawModoMensal === "primeiro_dia_semana" ? "first" : "last";
+
+  const intervaloMeses = Math.min(
+    12,
+    Math.max(1, Number(raw.nr_intervalo_meses ?? raw.nr_intervalo ?? 1) || 1)
+  );
 
   return {
     ...raw,
@@ -1098,11 +1314,14 @@ function normalizeAgendamentoItem(raw) {
     nm_repositorio: String(raw.nm_repositorio ?? raw.nmRepositorio ?? "").trim(),
     tp_recorrencia: tipo,
     ds_tipo_recorrencia: tipo,
-    nr_intervalo: Math.max(1, Number(raw.nr_intervalo ?? 1) || 1),
-    nr_dia_semana: raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined ? Number(raw.nr_dia_semana) : 1,
+    nr_intervalo: Math.min(24, Math.max(1, Number(raw.nr_intervalo ?? 1) || 1)),
+    nr_intervalo_meses: intervaloMeses,
+    nr_dia_semana: fallbackDiaSemana,
+    dias_semana: diasSemana,
     nr_dia_mes: raw.nr_dia_mes !== null && raw.nr_dia_mes !== undefined ? Number(raw.nr_dia_mes) : 1,
     nr_mes_ano: raw.nr_mes_ano !== null && raw.nr_mes_ano !== undefined ? Number(raw.nr_mes_ano) : 1,
-    ds_modo_recorrencia_mensal: String(raw.ds_modo_recorrencia_mensal ?? "dia_mes").trim().toLowerCase(),
+    ds_modo_recorrencia_mensal: isRelativoMensal ? "relative" : "fixed",
+    ds_posicao_mensal: posicaoMensal,
     dt_inicio_date: inicioDate,
     dt_inicio_time: inicioTime,
     hr_inicio: inicioTime,
@@ -1174,33 +1393,47 @@ function populateHoraInicioOptions(selectedTime = "08:00") {
 function syncRecorrenciaFields() {
   const tipo = normalizeRecorrenciaTipo(els.agRecorrencia?.value || "once");
   const isNaoRepete = isNaoRepeteTipo(tipo);
+  const isHourly = tipo === "hourly";
+  const isDaily = tipo === "daily";
+  const isWeekly = tipo === "weekly";
+  const isMonthly = tipo === "monthly";
+  const showInicio = isNaoRepete || isHourly || isDaily || isWeekly || isMonthly;
 
-  els.agInicioWrap?.classList.toggle("hidden", !isNaoRepete);
-  els.agIntervaloWrap?.classList.toggle("hidden", true);
+  els.agDiasSemanaWrap?.classList.toggle("hidden", !isWeekly);
+  els.agMensalWrap?.classList.toggle("hidden", !isMonthly);
+  els.agInicioWrap?.classList.toggle("hidden", !showInicio);
+  els.agIntervaloWrap?.classList.toggle("hidden", !isHourly);
   els.agDiaSemanaWrap?.classList.toggle("hidden", true);
   els.agDiaMesWrap?.classList.toggle("hidden", true);
   els.agHoraExecucaoWrap?.classList.toggle("hidden", true);
   els.agMinutoHoraWrap?.classList.toggle("hidden", true);
 
-  if (els.agDataInicio) {
-    els.agDataInicio.disabled = !isNaoRepete;
-    els.agDataInicio.required = isNaoRepete;
+  if (isMonthly) {
+    const mode = els.agMensalDiaRelativo?.checked ? "relative" : "fixed";
+    setMonthlyMode(mode);
   }
 
-  if (els.agHoraInicio) {
-    els.agHoraInicio.disabled = !isNaoRepete;
+  if (els.agDataInicioLabel) {
+    els.agDataInicioLabel.textContent =
+      isHourly || isDaily || isWeekly || isMonthly ? "Data inicial" : "Data da execução";
   }
-  if (els.agHoraInicioTrigger) {
-    els.agHoraInicioTrigger.disabled = !isNaoRepete;
+  if (els.agHoraInicioLabel) {
+    els.agHoraInicioLabel.textContent = isHourly ? "Hora inicial" : "Hora da execução";
   }
-  if (!isNaoRepete) {
-    setHoraInicioDropdownOpen(false);
+
+  if (els.agDataInicio) {
+    els.agDataInicio.disabled = !showInicio;
+    els.agDataInicio.required = showInicio;
   }
+  if (els.agHoraInicio) els.agHoraInicio.disabled = !showInicio;
+  if (els.agHoraInicioTrigger) els.agHoraInicioTrigger.disabled = !showInicio;
+  if (!showInicio) setHoraInicioDropdownOpen(false);
 
   if (els.agIntervalo) {
-    els.agIntervalo.disabled = true;
-    els.agIntervalo.required = false;
+    els.agIntervalo.disabled = !isHourly;
+    els.agIntervalo.required = isHourly;
   }
+  updateIntervaloSuffix();
 }
 
 function populateAgendamentoRepositoriosSelect(selectedId = "") {
@@ -1237,40 +1470,51 @@ function formatAgendamentoRegra(ag) {
     return ag.dt_inicio_date ? `Única em ${ag.dt_inicio_date} às ${hora}` : "Execução única";
   }
   if (tipo === "hourly") {
-    return `A cada ${ag.nr_intervalo}h (início ${ag.dt_inicio_date || "-"} ${ag.dt_inicio_time})`;
+    const intervalo = Math.min(24, Math.max(1, Number(ag.nr_intervalo ?? 1) || 1));
+    const unidade = intervalo === 1 ? "hora" : "horas";
+    return `A cada ${intervalo} ${unidade} (início ${ag.dt_inicio_date || "-"} ${ag.hr_inicio || ag.dt_inicio_time})`;
+  }
+  if (tipo === "daily") {
+    const hora = ag.hr_inicio || ag.dt_inicio_time || "08:00";
+    return ag.dt_inicio_date ? `Diária a partir de ${ag.dt_inicio_date} às ${hora}` : `Diária às ${hora}`;
   }
   if (tipo === "weekly") {
-    const dia = dias[Number(ag.nr_dia_semana ?? 1)] || "Seg";
-    return `Toda ${dia} às ${ag.hr_execucao || ag.tm_horario_execucao || "08:00"}`;
+    const selectedDays = normalizeDiasSemana(ag.dias_semana, ag.nr_dia_semana);
+    const diasLabel = selectedDays.length > 0
+      ? selectedDays.map((d) => DIAS_SEMANA_CURTOS[d]).join(", ")
+      : (dias[Number(ag.nr_dia_semana ?? 1)] || "2ª");
+    const hora = ag.hr_inicio || ag.dt_inicio_time || ag.hr_execucao || ag.tm_horario_execucao || "08:00";
+    return ag.dt_inicio_date
+      ? `${diasLabel} a partir de ${ag.dt_inicio_date} às ${hora}`
+      : `${diasLabel} às ${hora}`;
   }
   if (tipo === "monthly") {
-    const hora = ag.hr_execucao || ag.tm_horario_execucao || "08:00";
-    if (ag.ds_modo_recorrencia_mensal === "primeiro_dia_semana") {
-      return `1º(a) ${dias[Number(ag.nr_dia_semana ?? 1)]} do mês às ${hora}`;
+    const hora = ag.hr_inicio || ag.dt_inicio_time || ag.hr_execucao || ag.tm_horario_execucao || "08:00";
+    const meses = Math.min(12, Math.max(1, Number(ag.nr_intervalo_meses ?? ag.nr_intervalo ?? 1) || 1));
+    const sufixoMes = meses === 1 ? "mês" : "meses";
+    const inicioLabel = ag.dt_inicio_date ? ` (início ${ag.dt_inicio_date})` : "";
+
+    if (ag.ds_modo_recorrencia_mensal === "relative") {
+      const posLabel = ag.ds_posicao_mensal === "first" ? "Primeiro(a)" : "Último(a)";
+      const diaSemanaLabel = DIAS_SEMANA_CURTOS[Number(ag.nr_dia_semana ?? 1)] || "2ª";
+      return `A cada ${meses} ${sufixoMes}: ${posLabel} ${diaSemanaLabel} às ${hora}${inicioLabel}`;
     }
-    if (ag.ds_modo_recorrencia_mensal === "ultimo_dia_semana") {
-      return `Último(a) ${dias[Number(ag.nr_dia_semana ?? 1)]} do mês às ${hora}`;
-    }
-    return `Dia ${ag.nr_dia_mes || 1} do mês às ${hora}`;
+
+    const diaMes = extractDayOfMonthFromDate(ag.dt_inicio_date) ?? (ag.nr_dia_mes || 1);
+    return `A cada ${meses} ${sufixoMes}: dia ${diaMes} às ${hora}${inicioLabel}`;
   }
   const mes = String(ag.nr_mes_ano || 1).padStart(2, "0");
   const dia = String(ag.nr_dia_mes || 1).padStart(2, "0");
   return `Todo ${dia}/${mes} às ${ag.hr_execucao || ag.tm_horario_execucao || "08:00"}`;
 }
 
-function renderAgendamentosTable() {
-  if (!els.agendamentosTbody) return;
-  const list = Array.isArray(state.agendamentos) ? state.agendamentos : [];
-
-  els.agendamentosTbody.replaceChildren();
+function renderAgendamentosIntoTbody(tbody, list, repoMap) {
+  if (!tbody) return;
+  tbody.replaceChildren();
   if (list.length === 0) {
-    els.agendamentosTbody.appendChild(createEmptyRow(6, "Nenhum agendamento configurado."));
+    tbody.appendChild(createEmptyRow(6, "Nenhum agendamento configurado."));
     return;
   }
-
-  const repoMap = new Map(
-    (state.repositorios || []).map((r) => [String(r.id_configuracao_repositorio), r.nm_repositorio])
-  );
 
   list.forEach((ag) => {
     const tr = document.createElement("tr");
@@ -1304,8 +1548,17 @@ function renderAgendamentosTable() {
     actionTd.appendChild(deleteBtn);
 
     tr.appendChild(actionTd);
-    els.agendamentosTbody.appendChild(tr);
+    tbody.appendChild(tr);
   });
+}
+
+function renderAgendamentosTable() {
+  const list = Array.isArray(state.agendamentos) ? state.agendamentos : [];
+  const repoMap = new Map(
+    (state.repositorios || []).map((r) => [String(r.id_configuracao_repositorio), r.nm_repositorio])
+  );
+  renderAgendamentosIntoTbody(getEl("agendamentosTbody", "agendamentosTbody"), list, repoMap);
+  renderAgendamentosIntoTbody(getEl("modalAgendamentosTbody", "modalAgendamentosTbody"), list, repoMap);
 }
 
 async function carregarViewAgendamentos() {
@@ -1336,6 +1589,7 @@ async function openAgendamentoModal(ag = null) {
     await carregarViewRepositorio();
   }
 
+  const backdrop = getEl("agendamentoModalBackdrop", "agendamentoModalBackdrop");
   state.editingAgendamentoId = ag?.id_agendamento_carga || null;
   setModalError(els.agendamentoModalErr, null);
   setHoraInicioDropdownOpen(false);
@@ -1346,16 +1600,36 @@ async function openAgendamentoModal(ag = null) {
 
   populateAgendamentoRepositoriosSelect(ag?.id_configuracao_repositorio || "");
 
-  const horaInicial = ag?.hr_inicio || ag?.dt_inicio_time || "08:00";
+  const horaInicial = ag?.hr_inicio || ag?.dt_inicio_time || ag?.hr_execucao || "08:00";
   populateHoraInicioOptions(horaInicial);
 
   const tipoInicial = normalizeRecorrenciaTipo(ag?.tp_recorrencia ?? ag?.ds_tipo_recorrencia ?? "once");
   const hojeIso = new Date().toISOString().slice(0, 10);
+  const intervaloInicial = Math.min(24, Math.max(1, Number(ag?.nr_intervalo ?? 1) || 1));
+  const diasSemanaisIniciais = normalizeDiasSemana(
+    ag?.dias_semana ?? ag?.nr_dias_semana,
+    ag?.nr_dia_semana ?? 1
+  );
+
+  const intervaloMesesInicial = Math.min(
+    12,
+    Math.max(1, Number(ag?.nr_intervalo_meses ?? ag?.nr_intervalo ?? 1) || 1)
+  );
+  const modoMensalInicial = ag?.ds_modo_recorrencia_mensal === "relative" ? "relative" : "fixed";
+  const posicaoMensalInicial = ag?.ds_posicao_mensal === "first" ? "first" : "last";
 
   if (els.agNome) els.agNome.value = ag?.nm_agendamento || "";
   if (els.agRecorrencia) els.agRecorrencia.value = tipoInicial;
   if (els.agDataInicio) els.agDataInicio.value = ag?.dt_inicio_date || hojeIso;
-  if (els.agIntervalo) els.agIntervalo.value = String(ag?.nr_intervalo ?? 1);
+  if (els.agIntervalo) els.agIntervalo.value = String(intervaloInicial);
+  setSelectedWeeklyDays(diasSemanaisIniciais);
+
+  if (els.agIntervaloMeses) els.agIntervaloMeses.value = String(intervaloMesesInicial);
+  if (els.agIntervaloMesesRelativo) els.agIntervaloMesesRelativo.value = String(intervaloMesesInicial);
+  if (els.agMensalPosicao) els.agMensalPosicao.value = posicaoMensalInicial;
+  setSelectedMonthlyDay(modoMensalInicial === "relative" ? (ag?.nr_dia_semana ?? 1) : null);
+  setMonthlyMode(modoMensalInicial);
+
   if (els.agDiaSemana) els.agDiaSemana.value = String(ag?.nr_dia_semana ?? 1);
   if (els.agDiaMes) els.agDiaMes.value = String(ag?.nr_dia_mes ?? 1);
   if (els.agHoraExecucao) els.agHoraExecucao.value = ag?.hr_execucao || "08:00";
@@ -1363,35 +1637,37 @@ async function openAgendamentoModal(ag = null) {
   if (els.agAtivo) els.agAtivo.checked = ag ? ag.is_ativo !== false : true;
 
   syncRecorrenciaFields();
-  els.agendamentoModalBackdrop?.classList.remove("hidden");
+  backdrop?.classList.remove("hidden");
   els.agNome?.focus();
 }
 
 function closeAgendamentoModal() {
+  const backdrop = getEl("agendamentoModalBackdrop", "agendamentoModalBackdrop");
   setHoraInicioDropdownOpen(false);
-  els.agendamentoModalBackdrop?.classList.add("hidden");
+  backdrop?.classList.add("hidden");
   setModalError(els.agendamentoModalErr, null);
   state.editingAgendamentoId = null;
 }
 
 function openDeleteAgendamentoModal(ag) {
+  const backdrop = getEl("deleteAgendamentoModalBackdrop", "deleteAgendamentoModalBackdrop");
   state.deletingAgendamento = ag || null;
   setModalError(els.deleteAgendamentoModalErr, null);
   if (els.deleteAgendamentoMessage) {
     const nome = ag?.nm_agendamento || "selecionado";
     els.deleteAgendamentoMessage.textContent = `Confirma a exclusão do agendamento "${nome}"?`;
   }
-  els.deleteAgendamentoModalBackdrop?.classList.remove("hidden");
+  backdrop?.classList.remove("hidden");
   els.cancelDeleteAgendamentoBtn?.focus();
 }
 
 function closeDeleteAgendamentoModal() {
-  els.deleteAgendamentoModalBackdrop?.classList.add("hidden");
+  const backdrop = getEl("deleteAgendamentoModalBackdrop", "deleteAgendamentoModalBackdrop");
+  backdrop?.classList.add("hidden");
   setModalError(els.deleteAgendamentoModalErr, null);
   state.deletingAgendamento = null;
 }
 
-// --- Relacionamento Usuário x Repositório (N:N) ---
 function extractUsuarioRepositorioIds(usuario) {
   if (!usuario || typeof usuario !== "object") return [];
 
@@ -1719,9 +1995,7 @@ async function conectarSharePointEListarSites() {
     const sitesResp = await apiFetch(SHAREPOINT_SITES_ENDPOINT, {
       method: "GET",
       cache: "no-store",
-      headers: {
-        "X-SharePoint-Token": token
-      }
+      headers: { "X-SharePoint-Token": token }
     });
 
     const sites = extractSharePointSites(sitesResp);
@@ -1740,7 +2014,6 @@ async function conectarSharePointEListarSites() {
   }
 }
 
-// --- Árvore de Pastas do SharePoint (lazy loading) ---
 function extractDrivesList(resp) {
   const rawList = Array.isArray(resp)
     ? resp
@@ -1887,9 +2160,7 @@ function renderFolderTree() {
       row.appendChild(labelBtn);
       els.folderTreeContainer.appendChild(row);
 
-      if (isExpanded) {
-        renderLevel(nodeKey, depth + 1);
-      }
+      if (isExpanded) renderLevel(nodeKey, depth + 1);
     });
   };
 
@@ -1911,9 +2182,7 @@ async function selectDriveAndLoadRoot(driveId) {
     return;
   }
 
-  if (els.folderTreeContainer) {
-    els.folderTreeContainer.textContent = "Carregando pastas...";
-  }
+  if (els.folderTreeContainer) els.folderTreeContainer.textContent = "Carregando pastas...";
 
   try {
     const token = await ensureSharePointToken();
@@ -1949,9 +2218,7 @@ async function openFolderTreeModal() {
     opt.textContent = "Carregando bibliotecas...";
     els.sharepointDriveSelect.appendChild(opt);
   }
-  if (els.folderTreeContainer) {
-    els.folderTreeContainer.textContent = "Carregando bibliotecas do site...";
-  }
+  if (els.folderTreeContainer) els.folderTreeContainer.textContent = "Carregando bibliotecas do site...";
 
   try {
     const token = await ensureSharePointToken();
@@ -1980,9 +2247,7 @@ async function openFolderTreeModal() {
         ? state.selectedDriveId
         : drives[0].id);
 
-    if (els.sharepointDriveSelect) {
-      els.sharepointDriveSelect.value = preferredDriveId;
-    }
+    if (els.sharepointDriveSelect) els.sharepointDriveSelect.value = preferredDriveId;
 
     await selectDriveAndLoadRoot(preferredDriveId);
 
@@ -2015,9 +2280,7 @@ async function carregarViewRepositorio() {
     const list = normalizeRepositoriosList(rawResp);
     state.repositorios = list;
     const empresaId = String(state.session?.empresa?.id_empresa || "").trim();
-    if (empresaId) {
-      state.repositoriosPorEmpresa[empresaId] = list;
-    }
+    if (empresaId) state.repositoriosPorEmpresa[empresaId] = list;
     renderRepositoriosTable();
     renderAgendamentosTable();
     if (isModalVisible(els.agendamentoModalBackdrop)) {
@@ -2037,13 +2300,14 @@ function openRepositorioModal(repo = null) {
     return;
   }
 
+  const backdrop = getEl("repositorioModalBackdrop", "repositorioModalBackdrop");
   const isEditing = Boolean(repo?.id_configuracao_repositorio);
   state.editingRepositorioId = repo?.id_configuracao_repositorio || null;
   state.editingRepositorioHasSecret = Boolean(repo?.has_azure_client_secret);
 
   setModalError(els.repositorioModalErr, null);
   resetSharePointConnectionState();
-  state.selectedSharePointId = repo?.ds_sharepoint_hostname || null;
+  state.selectedSharePointId = repo?.ds_sharepoint_hostname || repo?.id_sharepoint_site || null;
   state.selectedDriveId = repo?.ds_sharepoint_drive_id || null;
   state.selectedFolderId = repo?.ds_sharepoint_folder_id || null;
   state.selectedFolderPath = repo?.ds_sharepoint_folder_path || "/";
@@ -2055,46 +2319,30 @@ function openRepositorioModal(repo = null) {
     els.cfgNomeRepositorio.value = repo?.nm_repositorio || "";
     els.cfgNomeRepositorio.disabled = isEditing;
   }
-  if (els.cfgAzureTenantId) {
-    els.cfgAzureTenantId.value = repo?.cd_azure_tenant_id || "";
-  }
-  if (els.cfgAzureClientId) {
-    els.cfgAzureClientId.value = repo?.id_azure_client || "";
-  }
-  if (els.cfgAzureClientSecret) {
-    els.cfgAzureClientSecret.value = "";
-  }
+  if (els.cfgAzureTenantId) els.cfgAzureTenantId.value = repo?.cd_azure_tenant_id || "";
+  if (els.cfgAzureClientId) els.cfgAzureClientId.value = repo?.id_azure_client || "";
+  if (els.cfgAzureClientSecret) els.cfgAzureClientSecret.value = "";
   if (els.cfgAzureClientSecretHint) {
     els.cfgAzureClientSecretHint.textContent = repo?.has_azure_client_secret
       ? "Client Secret já cadastrado e protegido. Deixe em branco para manter o valor atual."
       : "Armazenado criptografado no servidor.";
   }
-  if (els.cfgAzureScope) {
-    els.cfgAzureScope.value = repo?.id_azure_scope || DEFAULT_AZURE_SCOPE;
-  }
+  if (els.cfgAzureScope) els.cfgAzureScope.value = repo?.id_azure_scope || DEFAULT_AZURE_SCOPE;
   if (els.cfgSharepointHostname) {
-    els.cfgSharepointHostname.value = repo?.ds_sharepoint_hostname || "";
+    els.cfgSharepointHostname.value = repo?.ds_sharepoint_hostname || repo?.id_sharepoint_site || "";
   }
-  if (els.cfgSharepointSite) {
-    els.cfgSharepointSite.value = repo?.ds_sharepoint_site || "";
-  }
-  if (els.cfgSharepointFolder) {
-    els.cfgSharepointFolder.value = repo?.ds_sharepoint_folder_path || "";
-  }
-  if (els.cfgRepoAtivo) {
-    els.cfgRepoAtivo.checked = repo ? Boolean(repo.is_ativo) : true;
-  }
+  if (els.cfgSharepointSite) els.cfgSharepointSite.value = repo?.ds_sharepoint_site || "";
+  if (els.cfgSharepointFolder) els.cfgSharepointFolder.value = repo?.ds_sharepoint_folder_path || "";
+  if (els.cfgRepoAtivo) els.cfgRepoAtivo.checked = repo ? Boolean(repo.is_ativo) : true;
 
-  els.repositorioModalBackdrop?.classList.remove("hidden");
-  if (isEditing) {
-    els.cfgAzureTenantId?.focus();
-  } else {
-    els.cfgNomeRepositorio?.focus();
-  }
+  backdrop?.classList.remove("hidden");
+  if (isEditing) els.cfgAzureTenantId?.focus();
+  else els.cfgNomeRepositorio?.focus();
 }
 
 function closeRepositorioModal() {
-  els.repositorioModalBackdrop?.classList.add("hidden");
+  const backdrop = getEl("repositorioModalBackdrop", "repositorioModalBackdrop");
+  backdrop?.classList.add("hidden");
   setModalError(els.repositorioModalErr, null);
   resetSharePointConnectionState();
   state.selectedDriveId = null;
@@ -2106,31 +2354,38 @@ function closeRepositorioModal() {
 }
 
 function openDeleteRepositorioModal(repo) {
+  const backdrop = getEl("deleteRepositorioModalBackdrop", "deleteRepositorioModalBackdrop");
   state.deletingRepositorio = repo || null;
   setModalError(els.deleteRepositorioModalErr, null);
   if (els.deleteRepositorioMessage) {
     const nome = repo?.nm_repositorio || "selecionado";
     els.deleteRepositorioMessage.textContent = `Confirma a exclusão do repositório "${nome}"?`;
   }
-  els.deleteRepositorioModalBackdrop?.classList.remove("hidden");
+  backdrop?.classList.remove("hidden");
   els.cancelDeleteRepositorioBtn?.focus();
 }
 
 function closeDeleteRepositorioModal() {
-  els.deleteRepositorioModalBackdrop?.classList.add("hidden");
+  const backdrop = getEl("deleteRepositorioModalBackdrop", "deleteRepositorioModalBackdrop");
+  backdrop?.classList.add("hidden");
   setModalError(els.deleteRepositorioModalErr, null);
   state.deletingRepositorio = null;
 }
 
-async function openConfiguracaoModal() {
+async function openConfiguracaoModal(initialSection = "comunicacao") {
   if (!canManageConfiguracao()) {
     showBanner("err", "Apenas usuários SuperAdmin ou Admin podem criar configurações de instância.");
     return;
   }
 
+  const backdrop = getEl("configuracaoModalBackdrop", "configuracaoModalBackdrop");
   setModalError(els.configuracaoModalErr, null);
   await refreshSessionEmpresa();
-  await carregarViewConfiguracao();
+  await Promise.allSettled([
+    carregarViewConfiguracao(),
+    carregarViewRepositorio(),
+    carregarViewAgendamentos()
+  ]);
 
   const empresa = state.session?.empresa;
   if (els.cfgEmpresaSelect) {
@@ -2139,20 +2394,18 @@ async function openConfiguracaoModal() {
       : "Empresa não identificada";
   }
   if (els.cfgIntegracaoInput) {
-    els.cfgIntegracaoInput.value =
-      state.configuracaoAtual?.ds_integracao ??
-      "WHATSAPP-BAILEYS";
+    els.cfgIntegracaoInput.value = state.configuracaoAtual?.ds_integracao ?? "WHATSAPP-BAILEYS";
   }
-  if (els.cfgQrcodeCheckbox) {
-    els.cfgQrcodeCheckbox.checked = true;
-  }
+  if (els.cfgQrcodeCheckbox) els.cfgQrcodeCheckbox.checked = true;
 
-  els.configuracaoModalBackdrop?.classList.remove("hidden");
+  switchConfiguracaoModalSection(initialSection);
+  backdrop?.classList.remove("hidden");
   els.confirmConfiguracaoBtn?.focus();
 }
 
 function closeConfiguracaoModal() {
-  els.configuracaoModalBackdrop?.classList.add("hidden");
+  const backdrop = getEl("configuracaoModalBackdrop", "configuracaoModalBackdrop");
+  backdrop?.classList.add("hidden");
   setModalError(els.configuracaoModalErr, null);
 }
 
@@ -2194,7 +2447,7 @@ async function carregarViewConfiguracao() {
     renderConfiguracaoSummary(state.configuracaoAtual);
     return state.configuracaoAtual;
   } catch (error) {
-    console.error("Falha ao consultar status da configuração:", error);
+    console.warn("Falha ao consultar status da configuração:", error);
     const fallbackCfg = state.configuracaoAtual;
     renderConfiguracaoSummary(fallbackCfg);
     return fallbackCfg;
@@ -2222,9 +2475,7 @@ function renderQrCodeImageFromConfig(cfg) {
   const dataUrl = buildQrCodeDataUrl(base64);
 
   if (!dataUrl) {
-    if (els.qrCodeImage) {
-      els.qrCodeImage.removeAttribute("src");
-    }
+    if (els.qrCodeImage) els.qrCodeImage.removeAttribute("src");
     setModalError(
       els.qrCodeModalErr,
       "QR Code não retornado no momento. Clique em 'Atualizar QR Code' para tentar novamente."
@@ -2233,9 +2484,7 @@ function renderQrCodeImageFromConfig(cfg) {
   }
 
   setModalError(els.qrCodeModalErr, null);
-  if (els.qrCodeImage) {
-    els.qrCodeImage.src = dataUrl;
-  }
+  if (els.qrCodeImage) els.qrCodeImage.src = dataUrl;
   return true;
 }
 
@@ -2261,7 +2510,12 @@ async function refreshQrCodeFromEvolution() {
         ? (rawResp.data ?? rawResp.configuracao ?? rawResp)
         : null;
 
-    const latestStatusCfg = await refreshEvolutionConnectionStatus();
+    let latestStatusCfg = null;
+    try {
+      latestStatusCfg = await refreshEvolutionConnectionStatus();
+    } catch {
+      latestStatusCfg = null;
+    }
 
     const newQr =
       refreshPayload?.ds_qrcode_base64 ??
@@ -2322,9 +2576,7 @@ function openQrCodePromptModal(cfg) {
 
   els.qrCodePromptStep?.classList.remove("hidden");
   els.qrCodeDisplayStep?.classList.add("hidden");
-  if (els.qrCodeImage) {
-    els.qrCodeImage.removeAttribute("src");
-  }
+  if (els.qrCodeImage) els.qrCodeImage.removeAttribute("src");
 
   els.qrCodeModalBackdrop?.classList.remove("hidden");
   els.confirmConnectPhoneBtn?.focus();
@@ -2563,6 +2815,16 @@ async function loadEmpresas() {
   }
 }
 
+function syncConfiguracaoSectionsVisibility(isConfigTab) {
+  const viewCfg = getEl("viewConfiguracao", "view-configuracao");
+  const viewRepo = getEl("viewConfiguracaoRepositorio", "view-configuracao-repositorio");
+  const viewAg = getEl("viewAgendamentoCarga", "view-agendamento-carga");
+
+  viewCfg?.classList.toggle("hidden", !isConfigTab);
+  viewRepo?.classList.toggle("hidden", !isConfigTab);
+  viewAg?.classList.toggle("hidden", !isConfigTab);
+}
+
 function switchTab(tab) {
   state.activeTab = tab;
   hideBanner();
@@ -2576,8 +2838,7 @@ function switchTab(tab) {
   });
 
   const isConfigTab = tab === "configuracao";
-  els.viewConfiguracaoRepositorio?.classList.toggle("hidden", !isConfigTab);
-  els.viewAgendamentoCarga?.classList.toggle("hidden", !isConfigTab);
+  syncConfiguracaoSectionsVisibility(isConfigTab);
 
   if (tab === "usuarios") {
     loadUsuarios();
@@ -2589,12 +2850,14 @@ function switchTab(tab) {
       renderConfiguracaoSummary(state.configuracaoAtual);
       renderRepositoriosTable();
       renderAgendamentosTable();
-      const [latestCfg] = await Promise.all([
+      const [cfgResult] = await Promise.allSettled([
         carregarViewConfiguracao(),
         carregarViewRepositorio(),
         carregarViewAgendamentos()
       ]);
-      renderConfiguracaoSummary(latestCfg);
+      if (cfgResult.status === "fulfilled") {
+        renderConfiguracaoSummary(cfgResult.value);
+      }
     })();
   } else if (tab === "overview") {
     carregarViewConfiguracao().then((latest) => renderOverviewStatus(latest));
@@ -2761,9 +3024,7 @@ function openEmpresaModal(empresa = null) {
   if (els.eNome) els.eNome.value = empresa ? empresa.nm_empresa : "";
   if (els.eApelido) els.eApelido.value = empresa ? empresa.nm_apelido_empresa : "";
   if (els.eCnpj) els.eCnpj.value = empresa ? formatCnpj(empresa.nm_cnpj_empresa) : "";
-  if (els.eRepositorio) {
-    els.eRepositorio.value = empresa ? getEmpresaRepositorio(empresa) : "";
-  }
+  if (els.eRepositorio) els.eRepositorio.value = empresa ? getEmpresaRepositorio(empresa) : "";
   if (els.eAtiva) els.eAtiva.checked = empresa ? Boolean(empresa.is_active_empresa) : true;
 
   els.empresaModalBackdrop?.classList.remove("hidden");
@@ -2892,14 +3153,17 @@ function handleEscapeKeydown(ev) {
   }
 }
 
-// Event Listeners
 document.addEventListener("keydown", handleEscapeKeydown);
+
+els.configuracaoModalBackdrop?.addEventListener("click", (ev) => {
+  const tabBtn = ev.target.closest("[data-config-section]");
+  if (!tabBtn) return;
+  switchConfiguracaoModalSection(tabBtn.dataset.configSection);
+});
 
 els.uDdiTrigger?.addEventListener("click", async () => {
   const willOpen = els.uDdiDropdown?.classList.contains("hidden");
-  if (willOpen) {
-    await loadWorldDdiCountries();
-  }
+  if (willOpen) await loadWorldDdiCountries();
   setDdiDropdownOpen(Boolean(willOpen));
 });
 
@@ -2912,23 +3176,33 @@ els.agHoraInicioTrigger?.addEventListener("click", () => {
   setHoraInicioDropdownOpen(Boolean(willOpen));
 });
 
+els.agDiasSemanaGroup?.addEventListener("change", syncWeeklyDayChips);
+
+els.agMensalDiaFixo?.addEventListener("change", () => {
+  setMonthlyMode(els.agMensalDiaFixo?.checked ? "fixed" : "relative");
+});
+
+els.agMensalDiaRelativo?.addEventListener("change", () => {
+  setMonthlyMode(els.agMensalDiaRelativo?.checked ? "relative" : "fixed");
+});
+
+els.agMensalDiasSemanaGroup?.addEventListener("change", (ev) => {
+  const target = ev.target;
+  if (!(target instanceof HTMLInputElement) || target.type !== "checkbox") return;
+  if (target.checked) setSelectedMonthlyDay(Number(target.value));
+  else syncMonthlyDayChips();
+});
+
 document.addEventListener("click", (ev) => {
   if (els.uDdiPicker && !els.uDdiDropdown?.classList.contains("hidden")) {
-    if (!els.uDdiPicker.contains(ev.target)) {
-      setDdiDropdownOpen(false);
-    }
+    if (!els.uDdiPicker.contains(ev.target)) setDdiDropdownOpen(false);
   }
   if (els.agHoraInicioPicker && !els.agHoraInicioDropdown?.classList.contains("hidden")) {
-    if (!els.agHoraInicioPicker.contains(ev.target)) {
-      setHoraInicioDropdownOpen(false);
-    }
+    if (!els.agHoraInicioPicker.contains(ev.target)) setHoraInicioDropdownOpen(false);
   }
 });
 
-els.uRole?.addEventListener("change", () => {
-  syncUsuarioRepositoriosVisibility();
-});
-
+els.uRole?.addEventListener("change", syncUsuarioRepositoriosVisibility);
 els.uEmpresa?.addEventListener("change", async (ev) => {
   await refreshUsuarioRepositoriosChecklist(ev.target.value, []);
 });
@@ -3002,9 +3276,7 @@ els.usuarioForm?.addEventListener("submit", async (ev) => {
   };
 
   const senha = els.uSenha?.value || "";
-  if (senha) {
-    payload.ds_password_usuario = senha;
-  }
+  if (senha) payload.ds_password_usuario = senha;
 
   try {
     if (isEditing) {
@@ -3139,15 +3411,14 @@ els.confirmDeleteEmpresaBtn?.addEventListener("click", async () => {
   }
 });
 
-// Configuração Evolution
-els.newConfiguracaoBtn?.addEventListener("click", () => {
+getEl("newConfiguracaoBtn", "newConfiguracaoBtn")?.addEventListener("click", () => {
   hideBanner();
-  openConfiguracaoModal();
+  openConfiguracaoModal("comunicacao");
 });
 
-els.connectTelefoneBtn?.addEventListener("click", openConnectTelefoneModal);
+getEl("connectTelefoneBtn", "connectTelefoneBtn")?.addEventListener("click", openConnectTelefoneModal);
 
-els.delConfiguracaoBtn?.addEventListener("click", () => {
+getEl("delConfiguracaoBtn", "delConfiguracaoBtn")?.addEventListener("click", () => {
   hideBanner();
   if (!canManageConfiguracao()) {
     showBanner("err", "Apenas usuários SuperAdmin ou Admin podem excluir configurações de instância.");
@@ -3238,14 +3509,16 @@ els.configuracaoForm?.addEventListener("submit", async (ev) => {
   }
 });
 
-// Configuração Repositório listeners
-els.newRepositorioBtn?.addEventListener("click", () => {
+getEl("newRepositorioBtn", "newRepositorioBtn")?.addEventListener("click", () => {
+  hideBanner();
+  openRepositorioModal(null);
+});
+getEl("modalNewRepositorioBtn", "modalNewRepositorioBtn")?.addEventListener("click", () => {
   hideBanner();
   openRepositorioModal(null);
 });
 
 els.cancelRepositorioBtn?.addEventListener("click", closeRepositorioModal);
-
 els.btnConectarSharePoint?.addEventListener("click", conectarSharePointEListarSites);
 
 els.sharepointSiteSelect?.addEventListener("change", (ev) => {
@@ -3259,23 +3532,15 @@ els.sharepointSiteSelect?.addEventListener("change", (ev) => {
   state.selectedFolderId = null;
   state.selectedFolderPath = "/";
 
-  if (els.cfgSharepointHostname) {
-    els.cfgSharepointHostname.value = siteId || "";
-  }
-  if (els.cfgSharepointSite && selected.path) {
-    els.cfgSharepointSite.value = extractSharePointSitePath(selected.path);
-  }
-  if (els.cfgSharepointFolder) {
-    els.cfgSharepointFolder.value = "";
-  }
+  if (els.cfgSharepointHostname) els.cfgSharepointHostname.value = siteId || "";
+  if (els.cfgSharepointSite && selected.path) els.cfgSharepointSite.value = extractSharePointSitePath(selected.path);
+  if (els.cfgSharepointFolder) els.cfgSharepointFolder.value = "";
 });
 
 els.btnEscolherPastaSharePoint?.addEventListener("click", openFolderTreeModal);
-
 els.sharepointDriveSelect?.addEventListener("change", async (ev) => {
   await selectDriveAndLoadRoot(ev.target.value);
 });
-
 els.cancelFolderTreeBtn?.addEventListener("click", closeFolderTreeModal);
 
 els.confirmFolderTreeBtn?.addEventListener("click", () => {
@@ -3286,10 +3551,7 @@ els.confirmFolderTreeBtn?.addEventListener("click", () => {
   state.selectedFolderId = draft.folderId || null;
   state.selectedFolderPath = normalizedPath;
 
-  if (els.cfgSharepointFolder) {
-    els.cfgSharepointFolder.value = normalizedPath;
-  }
-
+  if (els.cfgSharepointFolder) els.cfgSharepointFolder.value = normalizedPath;
   closeFolderTreeModal();
 });
 
@@ -3394,9 +3656,7 @@ els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
       ? `/api/configuracao/repositorio/${encodeURIComponent(repoId)}`
       : "/api/configuracao/repositorio";
 
-    await apiFetch(deleteUrl, {
-      method: "DELETE"
-    });
+    await apiFetch(deleteUrl, { method: "DELETE" });
     state.repositoriosPorEmpresa = {};
     closeDeleteRepositorioModal();
     await carregarViewRepositorio();
@@ -3408,8 +3668,11 @@ els.confirmDeleteRepositorioBtn?.addEventListener("click", async () => {
   }
 });
 
-// Agendamento da Carga listeners
-els.newAgendamentoBtn?.addEventListener("click", () => {
+getEl("newAgendamentoBtn", "newAgendamentoBtn")?.addEventListener("click", () => {
+  hideBanner();
+  openAgendamentoModal(null);
+});
+getEl("modalNewAgendamentoBtn", "modalNewAgendamentoBtn")?.addEventListener("click", () => {
   hideBanner();
   openAgendamentoModal(null);
 });
@@ -3417,6 +3680,9 @@ els.newAgendamentoBtn?.addEventListener("click", () => {
 els.closeAgendamentoModalBtn?.addEventListener("click", closeAgendamentoModal);
 els.cancelAgendamentoBtn?.addEventListener("click", closeAgendamentoModal);
 els.agRecorrencia?.addEventListener("change", syncRecorrenciaFields);
+els.agIntervalo?.addEventListener("change", updateIntervaloSuffix);
+els.agIntervaloMeses?.addEventListener("change", updateIntervaloSuffix);
+els.agIntervaloMesesRelativo?.addEventListener("change", updateIntervaloSuffix);
 
 els.agendamentoForm?.addEventListener("submit", async (ev) => {
   ev.preventDefault();
@@ -3430,21 +3696,58 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
 
   const tipo = normalizeRecorrenciaTipo(els.agRecorrencia?.value || "once");
   const isNaoRepete = isNaoRepeteTipo(tipo);
-  const rawIntervalo = Math.max(1, Number(els.agIntervalo?.value || 1));
+  const isHourly = tipo === "hourly";
+  const isDaily = tipo === "daily";
+  const isWeekly = tipo === "weekly";
+  const isMonthly = tipo === "monthly";
+  const showInicio = isNaoRepete || isHourly || isDaily || isWeekly || isMonthly;
+  const rawIntervalo = Math.min(24, Math.max(1, Number(els.agIntervalo?.value || 1) || 1));
   const dtInicio = (els.agDataInicio?.value || "").trim() || null;
   const hrInicio = (els.agHoraInicio?.value || "08:00").trim() || "08:00";
+  const diasSemana = isWeekly ? getSelectedWeeklyDays() : [];
+
+  const isMonthlyRelative = isMonthly && Boolean(els.agMensalDiaRelativo?.checked);
+  const monthlyInterval = isMonthly
+    ? Math.min(
+        12,
+        Math.max(
+          1,
+          Number(
+            (isMonthlyRelative ? els.agIntervaloMesesRelativo?.value : els.agIntervaloMeses?.value) || 1
+          ) || 1
+        )
+      )
+    : null;
+  const monthlyPosicao = isMonthlyRelative
+    ? (els.agMensalPosicao?.value === "first" ? "first" : "last")
+    : null;
+  const monthlyDiaSemana = isMonthlyRelative ? getSelectedMonthlyDay() : null;
+  const monthlyDiaMes =
+    isMonthly && !isMonthlyRelative ? extractDayOfMonthFromDate(dtInicio) : null;
 
   const payload = {
     nm_agendamento: (els.agNome?.value || "").trim(),
     id_configuracao_repositorio: (els.agRepositorioId?.value || "").trim(),
     tp_recorrencia: tipo,
-    dt_inicio: isNaoRepete ? dtInicio : null,
-    hr_inicio: isNaoRepete ? hrInicio : null,
-    nr_intervalo: tipo === "hourly" ? Math.min(23, rawIntervalo) : rawIntervalo,
-    nr_minuto_hora: tipo === "hourly" ? Math.min(59, Math.max(0, Number(els.agMinutoHora?.value || 0))) : null,
-    hr_execucao: !isNaoRepete && tipo !== "hourly" ? (els.agHoraExecucao?.value || "08:00") : null,
-    nr_dia_semana: tipo === "weekly" ? Number(els.agDiaSemana?.value ?? 1) : null,
-    nr_dia_mes: tipo === "monthly" ? Math.min(31, Math.max(1, Number(els.agDiaMes?.value || 1))) : null,
+    dt_inicio: showInicio ? dtInicio : null,
+    hr_inicio: showInicio ? hrInicio : null,
+    nr_intervalo: isHourly ? rawIntervalo : 1,
+    nr_intervalo_meses: monthlyInterval,
+    ds_modo_recorrencia_mensal: isMonthly ? (isMonthlyRelative ? "relative" : "fixed") : null,
+    ds_posicao_mensal: monthlyPosicao,
+    nr_minuto_hora: null,
+    hr_execucao: !showInicio ? (els.agHoraExecucao?.value || "08:00") : null,
+    dias_semana: isWeekly ? diasSemana : null,
+    nr_dia_semana: isWeekly
+      ? (diasSemana.length === 1 ? diasSemana[0] : null)
+      : isMonthlyRelative
+        ? monthlyDiaSemana
+        : null,
+    nr_dia_mes: isMonthly
+      ? (isMonthlyRelative ? null : monthlyDiaMes)
+      : tipo === "yearly"
+        ? Math.min(31, Math.max(1, Number(els.agDiaMes?.value || 1)))
+        : null,
     is_ativo: Boolean(els.agAtivo?.checked)
   };
 
@@ -3453,8 +3756,18 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
     return;
   }
 
-  if (isNaoRepete && (!payload.dt_inicio || !payload.hr_inicio)) {
-    setModalError(els.agendamentoModalErr, "Informe a data e a hora da execução.");
+  if (isWeekly && diasSemana.length === 0) {
+    setModalError(els.agendamentoModalErr, "Selecione ao menos um dia da semana.");
+    return;
+  }
+
+  if (isMonthlyRelative && monthlyDiaSemana === null) {
+    setModalError(els.agendamentoModalErr, "Selecione um dia da semana para o Dia Relativo.");
+    return;
+  }
+
+  if (showInicio && (!payload.dt_inicio || !payload.hr_inicio)) {
+    setModalError(els.agendamentoModalErr, "Informe a data inicial e a hora inicial da execução.");
     return;
   }
 
@@ -3495,9 +3808,7 @@ els.confirmDeleteAgendamentoBtn?.addEventListener("click", async () => {
 
   try {
     const nome = state.deletingAgendamento?.nm_agendamento || "selecionado";
-    await apiFetch(`${AGENDAMENTOS_ENDPOINT}/${encodeURIComponent(id)}`, {
-      method: "DELETE"
-    });
+    await apiFetch(`${AGENDAMENTOS_ENDPOINT}/${encodeURIComponent(id)}`, { method: "DELETE" });
     closeDeleteAgendamentoModal();
     await carregarViewAgendamentos();
     showBanner("ok", `Agendamento "${nome}" excluído com sucesso.`);
@@ -3508,22 +3819,18 @@ els.confirmDeleteAgendamentoBtn?.addEventListener("click", async () => {
   }
 });
 
-// QR Code Modal listeners
 els.closeQrCodeModalBtn?.addEventListener("click", finishQrCodeModalFlow);
 els.skipConnectPhoneBtn?.addEventListener("click", async () => {
   closeQrCodeModal();
   const latest = await carregarViewConfiguracao();
   renderConfiguracaoSummary(latest);
 });
-
 els.confirmConnectPhoneBtn?.addEventListener("click", async () => {
   await showQrCodeInModal(state.qrConfiguracao || state.configuracaoAtual, true);
 });
-
 els.refreshQrCodeBtn?.addEventListener("click", async () => {
   await showQrCodeInModal(state.qrConfiguracao || state.configuracaoAtual, true);
 });
-
 els.doneQrCodeBtn?.addEventListener("click", finishQrCodeModalFlow);
 
 async function init() {
@@ -3564,7 +3871,133 @@ async function init() {
   renderRepositoriosTable();
   renderAgendamentosTable();
   populateHoraInicioOptions("08:00");
+  setSelectedWeeklyDays([1]);
+  setSelectedMonthlyDay(null);
+  setMonthlyMode("fixed");
+  updateIntervaloSuffix();
   loadWorldDdiCountries();
+
+  const customSelectRegistry = [];
+
+  function closeAllCustomSelects(exceptWrapper = null) {
+    customSelectRegistry.forEach(({ wrapper, trigger, dropdown }) => {
+      if (wrapper === exceptWrapper) return;
+      dropdown.classList.add("hidden");
+      trigger.setAttribute("aria-expanded", "false");
+    });
+  }
+
+  function syncCustomSelect(entry) {
+    const { select, trigger, textSpan, dropdown } = entry;
+    const selectedOpt = select.options[select.selectedIndex] || select.options[0];
+    textSpan.textContent = selectedOpt ? selectedOpt.textContent : "";
+    trigger.disabled = Boolean(select.disabled);
+    if (select.disabled) {
+      dropdown.classList.add("hidden");
+      trigger.setAttribute("aria-expanded", "false");
+    }
+
+    dropdown.replaceChildren();
+    Array.from(select.options).forEach((opt, idx) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "custom-select-option";
+      btn.setAttribute("role", "option");
+      const isSelected = idx === select.selectedIndex;
+      btn.classList.toggle("is-selected", isSelected);
+      btn.setAttribute("aria-selected", isSelected ? "true" : "false");
+      btn.disabled = Boolean(opt.disabled);
+      btn.textContent = opt.textContent;
+
+      btn.addEventListener("click", () => {
+        if (opt.disabled) return;
+        select.value = opt.value;
+        select.dispatchEvent(new Event("change", { bubbles: true }));
+        syncCustomSelect(entry);
+        closeAllCustomSelects();
+        trigger.focus();
+      });
+
+      dropdown.appendChild(btn);
+    });
+  }
+
+  function initModalCustomSelects() {
+    const selects = document.querySelectorAll(".modal select, .toolbar select");
+    selects.forEach((select) => {
+      if (select.dataset.customSelectEnhanced === "1") return;
+      select.dataset.customSelectEnhanced = "1";
+
+      const wrapper = document.createElement("div");
+      wrapper.className = "custom-select-wrapper";
+
+      const trigger = document.createElement("button");
+      trigger.type = "button";
+      trigger.className = "custom-select-trigger";
+      trigger.setAttribute("aria-haspopup", "listbox");
+      trigger.setAttribute("aria-expanded", "false");
+
+      const textSpan = document.createElement("span");
+      textSpan.className = "custom-select-trigger-text";
+
+      const caret = document.createElement("span");
+      caret.className = "ddi-caret";
+      caret.setAttribute("aria-hidden", "true");
+      caret.textContent = "▾";
+
+      trigger.appendChild(textSpan);
+      trigger.appendChild(caret);
+
+      const dropdown = document.createElement("div");
+      dropdown.className = "custom-select-dropdown hidden";
+      dropdown.setAttribute("role", "listbox");
+
+      select.parentNode.insertBefore(wrapper, select);
+      wrapper.appendChild(select);
+      wrapper.appendChild(trigger);
+      wrapper.appendChild(dropdown);
+      select.classList.add("custom-select-native");
+
+      const entry = { select, wrapper, trigger, textSpan, dropdown };
+      customSelectRegistry.push(entry);
+
+      trigger.addEventListener("click", () => {
+        if (trigger.disabled) return;
+        const willOpen = dropdown.classList.contains("hidden");
+        closeAllCustomSelects(wrapper);
+        dropdown.classList.toggle("hidden", !willOpen);
+        trigger.setAttribute("aria-expanded", willOpen ? "true" : "false");
+        if (willOpen) {
+          syncCustomSelect(entry);
+          const selBtn = dropdown.querySelector(".custom-select-option.is-selected");
+          selBtn?.scrollIntoView({ block: "nearest" });
+        }
+      });
+
+      select.addEventListener("change", () => syncCustomSelect(entry));
+
+      const observer = new MutationObserver(() => syncCustomSelect(entry));
+      observer.observe(select, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["disabled", "selected", "value"]
+      });
+
+      syncCustomSelect(entry);
+    });
+
+    document.addEventListener("click", (ev) => {
+      const clickedInside = customSelectRegistry.some(({ wrapper }) => wrapper.contains(ev.target));
+      if (!clickedInside) closeAllCustomSelects();
+    });
+
+    document.addEventListener("keydown", (ev) => {
+      if (ev.key === "Escape") closeAllCustomSelects();
+    });
+  }
+
+  initModalCustomSelects();
 
   try {
     const me = await apiFetch("/api/auth/me");
@@ -3578,16 +4011,19 @@ async function init() {
       renderSessionHeader();
       renderConfiguracaoSummary();
     }
-    const [latestCfg] = await Promise.all([
+    const [cfgResult] = await Promise.allSettled([
       carregarViewConfiguracao(),
       carregarViewRepositorio(),
       carregarViewAgendamentos()
     ]);
-    renderConfiguracaoSummary(latestCfg);
+    if (cfgResult.status === "fulfilled") {
+      renderConfiguracaoSummary(cfgResult.value);
+    }
   } catch (err) {
     showBanner("err", err.message);
   }
 
+  syncConfiguracaoSectionsVisibility(state.activeTab === "configuracao");
   switchTab("overview");
 }
 

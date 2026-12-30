@@ -531,11 +531,12 @@
     </div>
   </div>
 
-  <!-- Modal Configuração Evolution -->
+  <!-- Modal Configuração de Comunicação -->
   <div class="modal-backdrop hidden" id="configuracaoModalBackdrop" role="dialog" aria-modal="true" aria-labelledby="configuracaoModalTitle">
     <form class="modal" id="configuracaoForm">
       <div class="modal-header">
-        <h3 id="configuracaoModalTitle">Criar Instância Evolution</h3>
+        <h3 id="configuracaoModalTitle">Configuração de Comunicação</h3>
+        <button class="btn btn-ghost btn-sm" id="closeConfiguracaoModalBtn" type="button" aria-label="Fechar">✕</button>
       </div>
 
       <div class="banner banner-err hidden" id="configuracaoModalErr"></div>
@@ -618,11 +619,7 @@
       <hr class="modal-divider" />
 
       <div class="connect-action-row">
-        <button
-          class="btn btn-secondary"
-          id="btnConectarSharePoint"
-          type="button"
-        >
+        <button class="btn btn-secondary" id="btnConectarSharePoint" type="button">
           Conectar SharePoint
         </button>
         <div class="sharepoint-status hidden" id="sharepointConnectStatus" role="status" aria-live="polite"></div>
@@ -634,6 +631,8 @@
           <option value="">Selecione um site...</option>
         </select>
       </div>
+
+      <input id="cfgSharepointHostname" name="ds_sharepoint_hostname" type="hidden" />
 
       <label for="cfgSharepointSite">SharePoint Site</label>
       <input
@@ -716,27 +715,118 @@
       <select id="agRecorrencia" name="tp_recorrencia" required>
         <option value="once">Não repete</option>
         <option value="hourly">Horário</option>
+        <option value="daily">Diário</option>
         <option value="weekly">Semanal</option>
         <option value="monthly">Mensal</option>
         <option value="yearly">Anual</option>
       </select>
 
+      <div class="schedule-params-grid hidden" id="agIntervaloWrap">
+        <div class="hourly-repeat-field">
+          <label for="agIntervalo">Repete a cada</label>
+          <div class="hourly-repeat-row">
+            <select id="agIntervalo" name="nr_intervalo">
+              <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+              <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+              <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+              <option value="13">13</option><option value="14">14</option><option value="15">15</option><option value="16">16</option>
+              <option value="17">17</option><option value="18">18</option><option value="19">19</option><option value="20">20</option>
+              <option value="21">21</option><option value="22">22</option><option value="23">23</option><option value="24">24</option>
+            </select>
+            <span class="hourly-repeat-suffix" id="agIntervaloSuffix">hora</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="schedule-params-grid hidden" id="agDiasSemanaWrap">
+        <div class="weekly-days-field">
+          <label>Dias da semana</label>
+          <div class="weekly-days-grid" id="agDiasSemanaGroup" role="group" aria-label="Dias da semana">
+            <label class="weekly-day-chip" data-day="1"><input type="checkbox" name="dias_semana" value="1" /><span>2ª</span></label>
+            <label class="weekly-day-chip" data-day="2"><input type="checkbox" name="dias_semana" value="2" /><span>3ª</span></label>
+            <label class="weekly-day-chip" data-day="3"><input type="checkbox" name="dias_semana" value="3" /><span>4ª</span></label>
+            <label class="weekly-day-chip" data-day="4"><input type="checkbox" name="dias_semana" value="4" /><span>5ª</span></label>
+            <label class="weekly-day-chip" data-day="5"><input type="checkbox" name="dias_semana" value="5" /><span>6ª</span></label>
+            <label class="weekly-day-chip" data-day="6"><input type="checkbox" name="dias_semana" value="6" /><span>sáb</span></label>
+            <label class="weekly-day-chip" data-day="0"><input type="checkbox" name="dias_semana" value="0" /><span>dom</span></label>
+          </div>
+        </div>
+      </div>
+
+      <div class="hidden" id="agMensalWrap">
+        <div class="monthly-mode-row" role="group" aria-label="Modo da recorrência mensal">
+          <label class="monthly-mode-checkbox" for="agMensalDiaFixo">
+            <input id="agMensalDiaFixo" type="checkbox" name="modo_mensal_fixo" checked />
+            <span>Dia Fixo</span>
+          </label>
+          <label class="monthly-mode-checkbox" for="agMensalDiaRelativo">
+            <input id="agMensalDiaRelativo" type="checkbox" name="modo_mensal_relativo" />
+            <span>Dia Relativo</span>
+          </label>
+        </div>
+
+        <div class="schedule-params-grid" id="agMensalFixoWrap">
+          <div class="hourly-repeat-field">
+            <label for="agIntervaloMeses">Repete a cada</label>
+            <div class="hourly-repeat-row">
+              <select id="agIntervaloMeses" name="nr_intervalo_meses">
+                <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+                <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+              </select>
+              <span class="hourly-repeat-suffix" id="agIntervaloMesesSuffix">mês</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="hidden" id="agMensalRelativoWrap">
+          <div class="schedule-params-grid" id="agMensalRelativoIntervaloWrap">
+            <div class="hourly-repeat-field">
+              <label for="agIntervaloMesesRelativo">Repete a cada</label>
+              <div class="hourly-repeat-row">
+                <select id="agIntervaloMesesRelativo" name="nr_intervalo_meses_relativo">
+                  <option value="1">1</option><option value="2">2</option><option value="3">3</option><option value="4">4</option>
+                  <option value="5">5</option><option value="6">6</option><option value="7">7</option><option value="8">8</option>
+                  <option value="9">9</option><option value="10">10</option><option value="11">11</option><option value="12">12</option>
+                </select>
+                <span class="hourly-repeat-suffix" id="agIntervaloMesesRelativoSuffix">mês</span>
+              </div>
+            </div>
+          </div>
+
+          <div class="monthly-relative-select-wrap">
+            <label for="agMensalPosicao">Posição no mês</label>
+            <select id="agMensalPosicao" name="ds_posicao_mensal">
+              <option value="last">Último</option>
+              <option value="first">Primeiro</option>
+            </select>
+          </div>
+
+          <div class="weekly-days-field">
+            <label>Dia da semana</label>
+            <div class="weekly-days-grid" id="agMensalDiasSemanaGroup" role="radiogroup" aria-label="Dia da semana do mês">
+              <label class="weekly-day-chip" data-day="1"><input type="checkbox" name="mensal_dia_semana" value="1" /><span>2ª</span></label>
+              <label class="weekly-day-chip" data-day="2"><input type="checkbox" name="mensal_dia_semana" value="2" /><span>3ª</span></label>
+              <label class="weekly-day-chip" data-day="3"><input type="checkbox" name="mensal_dia_semana" value="3" /><span>4ª</span></label>
+              <label class="weekly-day-chip" data-day="4"><input type="checkbox" name="mensal_dia_semana" value="4" /><span>5ª</span></label>
+              <label class="weekly-day-chip" data-day="5"><input type="checkbox" name="mensal_dia_semana" value="5" /><span>6ª</span></label>
+              <label class="weekly-day-chip" data-day="6"><input type="checkbox" name="mensal_dia_semana" value="6" /><span>sáb</span></label>
+              <label class="weekly-day-chip" data-day="0"><input type="checkbox" name="mensal_dia_semana" value="0" /><span>dom</span></label>
+            </div>
+          </div>
+        </div>
+      </div>
+
       <div class="schedule-params-grid hidden" id="agInicioWrap">
         <div>
-          <label for="agDataInicio">Data da execução</label>
+          <label for="agDataInicio" id="agDataInicioLabel">Data da execução</label>
           <input id="agDataInicio" name="dt_inicio" type="date" />
         </div>
         <div>
-          <label for="agHoraInicioTrigger">Hora da execução</label>
+          <label for="agHoraInicioTrigger" id="agHoraInicioLabel">Hora da execução</label>
           <div class="time-picker" id="agHoraInicioPicker">
             <input id="agHoraInicio" name="hr_inicio" type="hidden" value="08:00" />
-            <button
-              type="button"
-              class="time-picker-trigger"
-              id="agHoraInicioTrigger"
-              aria-haspopup="listbox"
-              aria-expanded="false"
-            >
+            <button type="button" class="time-picker-trigger" id="agHoraInicioTrigger" aria-haspopup="listbox" aria-expanded="false">
               <span id="agHoraInicioText">08:00</span>
               <span class="ddi-caret" aria-hidden="true">▾</span>
             </button>
@@ -745,62 +835,13 @@
         </div>
       </div>
 
-      <div class="schedule-params-grid hidden" id="agIntervaloWrap">
-        <div>
-          <label for="agIntervalo">A cada quantas horas</label>
-          <input id="agIntervalo" name="nr_intervalo" type="number" min="1" max="168" value="1" />
-        </div>
-      </div>
-
-      <div class="schedule-params-grid hidden" id="agMensalModoWrap">
-        <div>
-          <label for="agMensalModo">Regra mensal</label>
-          <select id="agMensalModo" name="modo_mensal">
-            <option value="dia_mes">Dia do mês</option>
-            <option value="primeiro_dia_semana">Primeiro &lt;dia da semana&gt; do mês</option>
-            <option value="ultimo_dia_semana">Último &lt;dia da semana&gt; do mês</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="schedule-params-grid hidden" id="agDiaSemanaWrap">
-        <div>
-          <label for="agDiaSemana">Dia da semana</label>
-          <select id="agDiaSemana" name="nr_dia_semana">
-            <option value="1">Segunda-feira</option>
-            <option value="2">Terça-feira</option>
-            <option value="3">Quarta-feira</option>
-            <option value="4">Quinta-feira</option>
-            <option value="5">Sexta-feira</option>
-            <option value="6">Sábado</option>
-            <option value="0">Domingo</option>
-          </select>
-        </div>
-      </div>
-
-      <div class="schedule-params-grid hidden" id="agDiaMesWrap">
-        <div>
-          <label for="agDiaMes">Dia do mês (1–31)</label>
-          <input id="agDiaMes" name="nr_dia_mes" type="number" min="1" max="31" value="1" />
-        </div>
-      </div>
-
       <div class="schedule-params-grid hidden" id="agAnualWrap">
         <div>
           <label for="agMesAno">Mês</label>
           <select id="agMesAno" name="nr_mes_ano">
-            <option value="1">Janeiro</option>
-            <option value="2">Fevereiro</option>
-            <option value="3">Março</option>
-            <option value="4">Abril</option>
-            <option value="5">Maio</option>
-            <option value="6">Junho</option>
-            <option value="7">Julho</option>
-            <option value="8">Agosto</option>
-            <option value="9">Setembro</option>
-            <option value="10">Outubro</option>
-            <option value="11">Novembro</option>
-            <option value="12">Dezembro</option>
+            <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option>
+            <option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option>
+            <option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
           </select>
         </div>
         <div>
@@ -885,9 +926,7 @@
 
       <div class="banner banner-err hidden" id="deleteRepositorioModalErr"></div>
 
-      <p class="subtitle" id="deleteRepositorioMessage">
-        Confirma a exclusão deste repositório?
-      </p>
+      <p class="subtitle" id="deleteRepositorioMessage">Confirma a exclusão deste repositório?</p>
 
       <div class="modal-actions">
         <button type="button" class="btn btn-secondary" id="cancelDeleteRepositorioBtn">Cancelar</button>

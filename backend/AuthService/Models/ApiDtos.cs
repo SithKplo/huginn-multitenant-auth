@@ -164,7 +164,6 @@ public sealed record AgendamentoCargaUpsertRequest(
     [property: JsonPropertyName("ds_tipo_recorrencia")] string DsTipoRecorrencia = "nao_repete",
     [property: JsonPropertyName("ds_expressao_cron")] string? DsExpressaoCron = null,
     [property: JsonPropertyName("nr_intervalo")] int NrIntervalo = 1,
-    [property: JsonPropertyName("nr_minuto_hora")] short? NrMinutoHora = null,
     [property: JsonPropertyName("nr_dia_semana")] short? NrDiaSemana = null,
     [property: JsonPropertyName("nr_dia_mes")] short? NrDiaMes = null,
     [property: JsonPropertyName("nr_mes_ano")] short? NrMesAno = null,
@@ -172,7 +171,6 @@ public sealed record AgendamentoCargaUpsertRequest(
     [property: JsonPropertyName("dt_inicio_execucao")] string? DtInicioExecucao = null,
     [property: JsonPropertyName("tm_horario_execucao")] string? TmHorarioExecucao = null,
     [property: JsonPropertyName("ds_timezone")] string DsTimezone = "America/Sao_Paulo",
-    [property: JsonPropertyName("ds_modo_carga")] string DsModoCarga = "incremental",
     [property: JsonPropertyName("is_ativo")] bool IsAtivo = true
 );
 
@@ -185,7 +183,6 @@ public sealed record AgendamentoCargaResponse(
     [property: JsonPropertyName("ds_tipo_recorrencia")] string DsTipoRecorrencia,
     [property: JsonPropertyName("ds_expressao_cron")] string? DsExpressaoCron,
     [property: JsonPropertyName("nr_intervalo")] int NrIntervalo,
-    [property: JsonPropertyName("nr_minuto_hora")] short? NrMinutoHora,
     [property: JsonPropertyName("nr_dia_semana")] short? NrDiaSemana,
     [property: JsonPropertyName("nr_dia_mes")] short? NrDiaMes,
     [property: JsonPropertyName("nr_mes_ano")] short? NrMesAno,
@@ -193,7 +190,6 @@ public sealed record AgendamentoCargaResponse(
     [property: JsonPropertyName("dt_inicio_execucao")] DateTimeOffset? DtInicioExecucao,
     [property: JsonPropertyName("tm_horario_execucao")] string? TmHorarioExecucao,
     [property: JsonPropertyName("ds_timezone")] string DsTimezone,
-    [property: JsonPropertyName("ds_modo_carga")] string DsModoCarga,
     [property: JsonPropertyName("ds_status_ultima_execucao")] string? DsStatusUltimaExecucao,
     [property: JsonPropertyName("dt_ultima_execucao")] DateTimeOffset? DtUltimaExecucao,
     [property: JsonPropertyName("dt_proxima_execucao")] DateTimeOffset? DtProximaExecucao,

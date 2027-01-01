@@ -837,16 +837,19 @@
 
       <div class="schedule-params-grid hidden" id="agAnualWrap">
         <div>
-          <label for="agMesAno">Mês</label>
-          <select id="agMesAno" name="nr_mes_ano">
-            <option value="1">Janeiro</option><option value="2">Fevereiro</option><option value="3">Março</option><option value="4">Abril</option>
-            <option value="5">Maio</option><option value="6">Junho</option><option value="7">Julho</option><option value="8">Agosto</option>
-            <option value="9">Setembro</option><option value="10">Outubro</option><option value="11">Novembro</option><option value="12">Dezembro</option>
-          </select>
+          <label for="agDataAnual" id="agDataAnualLabel">Data da execução</label>
+          <input id="agDataAnual" name="dt_anual" type="date" />
         </div>
         <div>
-          <label for="agDiaAno">Dia do mês (1–31)</label>
-          <input id="agDiaAno" name="nr_dia_ano" type="number" min="1" max="31" value="1" />
+          <label for="agHoraAnualTrigger" id="agHoraAnualLabel">Hora da execução</label>
+          <div class="time-picker" id="agHoraAnualPicker">
+            <input id="agHoraAnual" name="hr_anual" type="hidden" value="08:00" />
+            <button type="button" class="time-picker-trigger" id="agHoraAnualTrigger" aria-haspopup="listbox" aria-expanded="false">
+              <span id="agHoraAnualText">08:00</span>
+              <span class="ddi-caret" aria-hidden="true">▾</span>
+            </button>
+            <div class="time-picker-dropdown hidden" id="agHoraAnualDropdown" role="listbox" aria-label="Horários disponíveis"></div>
+          </div>
         </div>
       </div>
 

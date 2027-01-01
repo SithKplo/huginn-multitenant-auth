@@ -11,6 +11,7 @@ const SHAREPOINT_TOKEN_ENDPOINT = "/api/sharepoint/token";
 const SHAREPOINT_SITES_ENDPOINT = "/api/sharepoint/sites";
 const AGENDAMENTOS_ENDPOINT = "/api/configuracao/agendamentos";
 const DEFAULT_AZURE_SCOPE = "https://graph.microsoft.com/.default";
+const DEFAULT_TIMEZONE = "America/Sao_Paulo";
 
 const RECORRENCIA_LABELS = {
   once: "Não repete",
@@ -217,6 +218,15 @@ const els = {
   agHoraInicioTrigger: document.getElementById("agHoraInicioTrigger"),
   agHoraInicioText: document.getElementById("agHoraInicioText"),
   agHoraInicioDropdown: document.getElementById("agHoraInicioDropdown"),
+  agAnualWrap: document.getElementById("agAnualWrap"),
+  agDataAnualLabel: document.getElementById("agDataAnualLabel"),
+  agDataAnual: document.getElementById("agDataAnual"),
+  agHoraAnualLabel: document.getElementById("agHoraAnualLabel"),
+  agHoraAnual: document.getElementById("agHoraAnual"),
+  agHoraAnualPicker: document.getElementById("agHoraAnualPicker"),
+  agHoraAnualTrigger: document.getElementById("agHoraAnualTrigger"),
+  agHoraAnualText: document.getElementById("agHoraAnualText"),
+  agHoraAnualDropdown: document.getElementById("agHoraAnualDropdown"),
   agIntervaloWrap: document.getElementById("agIntervaloWrap"),
   agIntervalo: document.getElementById("agIntervalo"),
   agIntervaloSuffix: document.getElementById("agIntervaloSuffix"),
@@ -1132,6 +1142,17 @@ function normalizeRecorrenciaTipo(rawTipo) {
   return "once";
 }
 
+function mapRecorrenciaTipoToBackend(tipoFront) {
+  const normalized = normalizeRecorrenciaTipo(tipoFront);
+  if (normalized === "once") return "nao_repete";
+  if (normalized === "hourly") return "por_hora";
+  if (normalized === "daily") return "diario";
+  if (normalized === "weekly") return "semanal";
+  if (normalized === "monthly") return "mensal";
+  if (normalized === "yearly") return "anual";
+  return "nao_repete";
+}
+
 function isNaoRepeteTipo(tipo) {
   const normalized = String(tipo || "").trim().toLowerCase();
   return normalized === "once" || normalized === "nao_repete";
@@ -1157,6 +1178,38 @@ function normalizeDiasSemana(rawDias, fallbackDiaSemana = null) {
   }
 
   return DIAS_SEMANA_ORDER.filter((d) => parsed.has(d));
+}
+
+function extractLocalDateAndTimeFromIso(rawIso, timezoneId = DEFAULT_TIMEZONE) {
+  const rawStr = String(rawIso || "").trim();
+  if (!rawStr) return { date: "", time: "" };
+  if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) return { date: rawStr, time: "" };
+
+  const dt = new Date(rawStr);
+  if (Number.isNaN(dt.getTime())) return { date: "", time: "" };
+
+  try {
+    const formatter = new Intl.DateTimeFormat("sv-SE", {
+      timeZone: timezoneId || DEFAULT_TIMEZONE,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false
+    });
+    const formatted = formatter.format(dt);
+    const [datePart, timePart] = formatted.split(" ");
+    return {
+      date: datePart || "",
+      time: (timePart || "").slice(0, 5)
+    };
+  } catch {
+    return {
+      date: dt.toISOString().slice(0, 10),
+      time: dt.toTimeString().slice(0, 5)
+    };
+  }
 }
 
 function syncWeeklyDayChips() {
@@ -1260,37 +1313,56 @@ function extractDayOfMonthFromDate(dateStr) {
 
 function normalizeAgendamentoItem(raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
-  const id = String(raw.id_agendamento_carga ?? raw.id ?? "").trim();
+  const id = String(raw.id_agendamento_carga ?? raw.idAgendamentoCarga ?? raw.id ?? "").trim();
   const idRepo = String(raw.id_configuracao_repositorio ?? raw.idConfiguracaoRepositorio ?? "").trim();
   const nome = String(raw.nm_agendamento ?? raw.nmAgendamento ?? "").trim();
-  const tipo = normalizeRecorrenciaTipo(raw.tp_recorrencia ?? raw.ds_tipo_recorrencia ?? "once");
+  const tipo = normalizeRecorrenciaTipo(
+    raw.tp_recorrencia ?? raw.ds_tipo_recorrencia ?? raw.dsTipoRecorrencia ?? "once"
+  );
+  const timezone = String(raw.ds_timezone ?? raw.dsTimezone ?? DEFAULT_TIMEZONE).trim() || DEFAULT_TIMEZONE;
 
   if (!id && !nome && !idRepo) return null;
 
+  const tmHorario = String(
+    raw.tm_horario_execucao ?? raw.tmHorarioExecucao ?? raw.hr_execucao ?? ""
+  ).slice(0, 5);
+
   const inicioRaw = raw.dt_inicio_execucao ?? raw.dtInicioExecucao ?? raw.dt_inicio ?? null;
-  let inicioDate = "";
-  let inicioTime = raw.hr_inicio ? String(raw.hr_inicio).slice(0, 5) : "08:00";
-  if (inicioRaw) {
-    const rawStr = String(inicioRaw).trim();
-    if (/^\d{4}-\d{2}-\d{2}$/.test(rawStr)) {
-      inicioDate = rawStr;
-    } else {
-      const dt = new Date(rawStr);
-      if (!Number.isNaN(dt.getTime())) {
-        inicioDate = dt.toISOString().slice(0, 10);
-        if (!raw.hr_inicio) inicioTime = dt.toTimeString().slice(0, 5);
-      }
+  const parsedInicio = extractLocalDateAndTimeFromIso(inicioRaw, timezone);
+  const inicioDate = parsedInicio.date;
+  const inicioTime = raw.hr_inicio
+    ? String(raw.hr_inicio).slice(0, 5)
+    : (parsedInicio.time || tmHorario || "08:00");
+
+  const anualRaw = raw.dt_anual ?? raw.dtAnual ?? (tipo === "yearly" ? inicioRaw : null);
+  const parsedAnual = extractLocalDateAndTimeFromIso(anualRaw, timezone);
+  let anualDate = parsedAnual.date;
+  const anualTime = raw.hr_anual
+    ? String(raw.hr_anual).slice(0, 5)
+    : (tmHorario || raw.hr_execucao || parsedAnual.time || inicioTime || "08:00");
+
+  if (!anualDate && tipo === "yearly") {
+    const mes = Number(raw.nr_mes_ano ?? raw.nrMesAno ?? 1);
+    const dia = Number(raw.nr_dia_mes ?? raw.nrDiaMes ?? 1);
+    if (mes >= 1 && mes <= 12 && dia >= 1 && dia <= 31) {
+      const anoAtual = new Date().getFullYear();
+      anualDate = `${anoAtual}-${String(mes).padStart(2, "0")}-${String(dia).padStart(2, "0")}`;
     }
   }
 
+  const rawDiaSemana = raw.nr_dia_semana ?? raw.nrDiaSemana;
   const fallbackDiaSemana =
-    raw.nr_dia_semana !== null && raw.nr_dia_semana !== undefined ? Number(raw.nr_dia_semana) : 1;
+    rawDiaSemana !== null && rawDiaSemana !== undefined ? Number(rawDiaSemana) : 1;
   const diasSemana = normalizeDiasSemana(
     raw.dias_semana ?? raw.nr_dias_semana ?? raw.diasSemana,
     tipo === "weekly" ? fallbackDiaSemana : null
   );
 
-  const rawModoMensal = String(raw.ds_modo_recorrencia_mensal ?? raw.modo_mensal ?? "").trim().toLowerCase();
+  const rawModoMensal = String(
+    raw.ds_modo_recorrencia_mensal ?? raw.dsModoRecorrenciaMensal ?? raw.modo_mensal ?? ""
+  )
+    .trim()
+    .toLowerCase();
   const isRelativoMensal =
     rawModoMensal === "relative" ||
     rawModoMensal === "relativo" ||
@@ -1301,10 +1373,14 @@ function normalizeAgendamentoItem(raw) {
   const posicaoMensal =
     posicaoMensalRaw === "first" || rawModoMensal === "primeiro_dia_semana" ? "first" : "last";
 
+  const rawIntervalo = raw.nr_intervalo ?? raw.nrIntervalo ?? 1;
   const intervaloMeses = Math.min(
     12,
-    Math.max(1, Number(raw.nr_intervalo_meses ?? raw.nr_intervalo ?? 1) || 1)
+    Math.max(1, Number(raw.nr_intervalo_meses ?? rawIntervalo) || 1)
   );
+
+  const rawDiaMes = raw.nr_dia_mes ?? raw.nrDiaMes;
+  const rawMesAno = raw.nr_mes_ano ?? raw.nrMesAno;
 
   return {
     ...raw,
@@ -1313,45 +1389,66 @@ function normalizeAgendamentoItem(raw) {
     nm_agendamento: nome,
     nm_repositorio: String(raw.nm_repositorio ?? raw.nmRepositorio ?? "").trim(),
     tp_recorrencia: tipo,
-    ds_tipo_recorrencia: tipo,
-    nr_intervalo: Math.min(24, Math.max(1, Number(raw.nr_intervalo ?? 1) || 1)),
+    ds_tipo_recorrencia: mapRecorrenciaTipoToBackend(tipo),
+    ds_timezone: timezone,
+    nr_intervalo: Math.min(24, Math.max(1, Number(rawIntervalo) || 1)),
     nr_intervalo_meses: intervaloMeses,
     nr_dia_semana: fallbackDiaSemana,
     dias_semana: diasSemana,
-    nr_dia_mes: raw.nr_dia_mes !== null && raw.nr_dia_mes !== undefined ? Number(raw.nr_dia_mes) : 1,
-    nr_mes_ano: raw.nr_mes_ano !== null && raw.nr_mes_ano !== undefined ? Number(raw.nr_mes_ano) : 1,
+    nr_dia_mes: rawDiaMes !== null && rawDiaMes !== undefined ? Number(rawDiaMes) : 1,
+    nr_mes_ano: rawMesAno !== null && rawMesAno !== undefined ? Number(rawMesAno) : 1,
     ds_modo_recorrencia_mensal: isRelativoMensal ? "relative" : "fixed",
     ds_posicao_mensal: posicaoMensal,
     dt_inicio_date: inicioDate,
     dt_inicio_time: inicioTime,
     hr_inicio: inicioTime,
-    tm_horario_execucao: raw.tm_horario_execucao ? String(raw.tm_horario_execucao).slice(0, 5) : "08:00",
-    hr_execucao: raw.hr_execucao ? String(raw.hr_execucao).slice(0, 5) : "08:00",
-    is_ativo: raw.is_ativo !== undefined ? Boolean(raw.is_ativo) : true
+    dt_anual_date: anualDate,
+    hr_anual: anualTime,
+    tm_horario_execucao: tmHorario || inicioTime,
+    hr_execucao: tmHorario || inicioTime,
+    is_ativo: raw.is_ativo ?? raw.isAtivo ?? true
   };
 }
 
-function setHoraInicioDropdownOpen(isOpen) {
-  if (!els.agHoraInicioDropdown || !els.agHoraInicioTrigger) return;
-  if (isOpen && els.agHoraInicioTrigger.disabled) return;
-  els.agHoraInicioDropdown.classList.toggle("hidden", !isOpen);
-  els.agHoraInicioTrigger.setAttribute("aria-expanded", isOpen ? "true" : "false");
+function buildTimePickerOptions(dropdownEl, onSelect) {
+  if (!dropdownEl || dropdownEl.children.length > 0) return;
+  for (let totalMin = 0; totalMin < 24 * 60; totalMin += 15) {
+    const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
+    const mm = String(totalMin % 60).padStart(2, "0");
+    const valor = `${hh}:${mm}`;
+
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "time-picker-option";
+    btn.dataset.value = valor;
+    btn.setAttribute("role", "option");
+    btn.textContent = valor;
+    btn.addEventListener("click", () => onSelect(valor));
+    dropdownEl.appendChild(btn);
+  }
+}
+
+function setTimePickerOpen(dropdownEl, triggerEl, isOpen) {
+  if (!dropdownEl || !triggerEl) return;
+  if (isOpen && triggerEl.disabled) return;
+  dropdownEl.classList.toggle("hidden", !isOpen);
+  triggerEl.setAttribute("aria-expanded", isOpen ? "true" : "false");
 
   if (isOpen) {
-    const selectedBtn = els.agHoraInicioDropdown.querySelector(".time-picker-option.is-selected");
+    const selectedBtn = dropdownEl.querySelector(".time-picker-option.is-selected");
     selectedBtn?.scrollIntoView({ block: "nearest" });
   }
 }
 
-function applyHoraInicioValue(selectedTime = "08:00") {
+function applyTimePickerValue(inputEl, textEl, dropdownEl, selectedTime = "08:00") {
   const normalizada = String(selectedTime || "08:00").slice(0, 5);
   const valorFinal = /^\d{2}:\d{2}$/.test(normalizada) ? normalizada : "08:00";
 
-  if (els.agHoraInicio) els.agHoraInicio.value = valorFinal;
-  if (els.agHoraInicioText) els.agHoraInicioText.textContent = valorFinal;
+  if (inputEl) inputEl.value = valorFinal;
+  if (textEl) textEl.textContent = valorFinal;
 
-  if (els.agHoraInicioDropdown) {
-    els.agHoraInicioDropdown.querySelectorAll(".time-picker-option").forEach((btn) => {
+  if (dropdownEl) {
+    dropdownEl.querySelectorAll(".time-picker-option").forEach((btn) => {
       const isSelected = btn.dataset.value === valorFinal;
       btn.classList.toggle("is-selected", isSelected);
       btn.setAttribute("aria-selected", isSelected ? "true" : "false");
@@ -1359,35 +1456,46 @@ function applyHoraInicioValue(selectedTime = "08:00") {
   }
 }
 
+function setHoraInicioDropdownOpen(isOpen) {
+  setTimePickerOpen(els.agHoraInicioDropdown, els.agHoraInicioTrigger, isOpen);
+}
+
+function applyHoraInicioValue(selectedTime = "08:00") {
+  applyTimePickerValue(els.agHoraInicio, els.agHoraInicioText, els.agHoraInicioDropdown, selectedTime);
+}
+
 function populateHoraInicioOptions(selectedTime = "08:00") {
-  if (!els.agHoraInicioDropdown) return;
-
-  if (els.agHoraInicioDropdown.children.length === 0) {
-    for (let totalMin = 0; totalMin < 24 * 60; totalMin += 15) {
-      const hh = String(Math.floor(totalMin / 60)).padStart(2, "0");
-      const mm = String(totalMin % 60).padStart(2, "0");
-      const valor = `${hh}:${mm}`;
-
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "time-picker-option";
-      btn.dataset.value = valor;
-      btn.setAttribute("role", "option");
-      btn.textContent = valor;
-      btn.addEventListener("click", () => {
-        applyHoraInicioValue(valor);
-        setHoraInicioDropdownOpen(false);
-        els.agHoraInicioTrigger?.focus();
-      });
-      els.agHoraInicioDropdown.appendChild(btn);
-    }
-  }
-
+  buildTimePickerOptions(els.agHoraInicioDropdown, (valor) => {
+    applyHoraInicioValue(valor);
+    setHoraInicioDropdownOpen(false);
+    els.agHoraInicioTrigger?.focus();
+  });
   const normalizada = String(selectedTime || "08:00").slice(0, 5);
-  const existe = Array.from(els.agHoraInicioDropdown.querySelectorAll(".time-picker-option")).some(
+  const existe = Array.from(els.agHoraInicioDropdown?.querySelectorAll(".time-picker-option") || []).some(
     (btn) => btn.dataset.value === normalizada
   );
   applyHoraInicioValue(existe ? normalizada : "08:00");
+}
+
+function setHoraAnualDropdownOpen(isOpen) {
+  setTimePickerOpen(els.agHoraAnualDropdown, els.agHoraAnualTrigger, isOpen);
+}
+
+function applyHoraAnualValue(selectedTime = "08:00") {
+  applyTimePickerValue(els.agHoraAnual, els.agHoraAnualText, els.agHoraAnualDropdown, selectedTime);
+}
+
+function populateHoraAnualOptions(selectedTime = "08:00") {
+  buildTimePickerOptions(els.agHoraAnualDropdown, (valor) => {
+    applyHoraAnualValue(valor);
+    setHoraAnualDropdownOpen(false);
+    els.agHoraAnualTrigger?.focus();
+  });
+  const normalizada = String(selectedTime || "08:00").slice(0, 5);
+  const existe = Array.from(els.agHoraAnualDropdown?.querySelectorAll(".time-picker-option") || []).some(
+    (btn) => btn.dataset.value === normalizada
+  );
+  applyHoraAnualValue(existe ? normalizada : "08:00");
 }
 
 function syncRecorrenciaFields() {
@@ -1397,11 +1505,13 @@ function syncRecorrenciaFields() {
   const isDaily = tipo === "daily";
   const isWeekly = tipo === "weekly";
   const isMonthly = tipo === "monthly";
+  const isYearly = tipo === "yearly";
   const showInicio = isNaoRepete || isHourly || isDaily || isWeekly || isMonthly;
 
   els.agDiasSemanaWrap?.classList.toggle("hidden", !isWeekly);
   els.agMensalWrap?.classList.toggle("hidden", !isMonthly);
   els.agInicioWrap?.classList.toggle("hidden", !showInicio);
+  els.agAnualWrap?.classList.toggle("hidden", !isYearly);
   els.agIntervaloWrap?.classList.toggle("hidden", !isHourly);
   els.agDiaSemanaWrap?.classList.toggle("hidden", true);
   els.agDiaMesWrap?.classList.toggle("hidden", true);
@@ -1428,6 +1538,14 @@ function syncRecorrenciaFields() {
   if (els.agHoraInicio) els.agHoraInicio.disabled = !showInicio;
   if (els.agHoraInicioTrigger) els.agHoraInicioTrigger.disabled = !showInicio;
   if (!showInicio) setHoraInicioDropdownOpen(false);
+
+  if (els.agDataAnual) {
+    els.agDataAnual.disabled = !isYearly;
+    els.agDataAnual.required = isYearly;
+  }
+  if (els.agHoraAnual) els.agHoraAnual.disabled = !isYearly;
+  if (els.agHoraAnualTrigger) els.agHoraAnualTrigger.disabled = !isYearly;
+  if (!isYearly) setHoraAnualDropdownOpen(false);
 
   if (els.agIntervalo) {
     els.agIntervalo.disabled = !isHourly;
@@ -1503,9 +1621,13 @@ function formatAgendamentoRegra(ag) {
     const diaMes = extractDayOfMonthFromDate(ag.dt_inicio_date) ?? (ag.nr_dia_mes || 1);
     return `A cada ${meses} ${sufixoMes}: dia ${diaMes} às ${hora}${inicioLabel}`;
   }
+  const horaAnual = ag.hr_anual || ag.hr_execucao || ag.tm_horario_execucao || "08:00";
+  if (ag.dt_anual_date) {
+    return `Anual em ${ag.dt_anual_date} às ${horaAnual}`;
+  }
   const mes = String(ag.nr_mes_ano || 1).padStart(2, "0");
   const dia = String(ag.nr_dia_mes || 1).padStart(2, "0");
-  return `Todo ${dia}/${mes} às ${ag.hr_execucao || ag.tm_horario_execucao || "08:00"}`;
+  return `Todo ${dia}/${mes} às ${horaAnual}`;
 }
 
 function renderAgendamentosIntoTbody(tbody, list, repoMap) {
@@ -1593,6 +1715,7 @@ async function openAgendamentoModal(ag = null) {
   state.editingAgendamentoId = ag?.id_agendamento_carga || null;
   setModalError(els.agendamentoModalErr, null);
   setHoraInicioDropdownOpen(false);
+  setHoraAnualDropdownOpen(false);
 
   if (els.agendamentoModalTitle) {
     els.agendamentoModalTitle.textContent = ag ? "Editar Agendamento" : "Novo Agendamento";
@@ -1600,8 +1723,11 @@ async function openAgendamentoModal(ag = null) {
 
   populateAgendamentoRepositoriosSelect(ag?.id_configuracao_repositorio || "");
 
-  const horaInicial = ag?.hr_inicio || ag?.dt_inicio_time || ag?.hr_execucao || "08:00";
+  const horaInicial = ag?.hr_inicio || ag?.dt_inicio_time || ag?.tm_horario_execucao || ag?.hr_execucao || "08:00";
   populateHoraInicioOptions(horaInicial);
+
+  const horaAnual = ag?.hr_anual || ag?.tm_horario_execucao || ag?.hr_execucao || "08:00";
+  populateHoraAnualOptions(horaAnual);
 
   const tipoInicial = normalizeRecorrenciaTipo(ag?.tp_recorrencia ?? ag?.ds_tipo_recorrencia ?? "once");
   const hojeIso = new Date().toISOString().slice(0, 10);
@@ -1621,6 +1747,7 @@ async function openAgendamentoModal(ag = null) {
   if (els.agNome) els.agNome.value = ag?.nm_agendamento || "";
   if (els.agRecorrencia) els.agRecorrencia.value = tipoInicial;
   if (els.agDataInicio) els.agDataInicio.value = ag?.dt_inicio_date || hojeIso;
+  if (els.agDataAnual) els.agDataAnual.value = ag?.dt_anual_date || hojeIso;
   if (els.agIntervalo) els.agIntervalo.value = String(intervaloInicial);
   setSelectedWeeklyDays(diasSemanaisIniciais);
 
@@ -1632,7 +1759,7 @@ async function openAgendamentoModal(ag = null) {
 
   if (els.agDiaSemana) els.agDiaSemana.value = String(ag?.nr_dia_semana ?? 1);
   if (els.agDiaMes) els.agDiaMes.value = String(ag?.nr_dia_mes ?? 1);
-  if (els.agHoraExecucao) els.agHoraExecucao.value = ag?.hr_execucao || "08:00";
+  if (els.agHoraExecucao) els.agHoraExecucao.value = ag?.tm_horario_execucao || ag?.hr_execucao || "08:00";
   if (els.agMinutoHora) els.agMinutoHora.value = String(ag?.nr_minuto_hora ?? 0);
   if (els.agAtivo) els.agAtivo.checked = ag ? ag.is_ativo !== false : true;
 
@@ -1644,6 +1771,7 @@ async function openAgendamentoModal(ag = null) {
 function closeAgendamentoModal() {
   const backdrop = getEl("agendamentoModalBackdrop", "agendamentoModalBackdrop");
   setHoraInicioDropdownOpen(false);
+  setHoraAnualDropdownOpen(false);
   backdrop?.classList.add("hidden");
   setModalError(els.agendamentoModalErr, null);
   state.editingAgendamentoId = null;
@@ -3092,6 +3220,12 @@ function handleEscapeKeydown(ev) {
     els.agHoraInicioTrigger?.focus();
     return;
   }
+  if (els.agHoraAnualDropdown && !els.agHoraAnualDropdown.classList.contains("hidden")) {
+    ev.preventDefault();
+    setHoraAnualDropdownOpen(false);
+    els.agHoraAnualTrigger?.focus();
+    return;
+  }
   if (isModalVisible(els.folderTreeModalBackdrop)) {
     ev.preventDefault();
     closeFolderTreeModal();
@@ -3176,6 +3310,11 @@ els.agHoraInicioTrigger?.addEventListener("click", () => {
   setHoraInicioDropdownOpen(Boolean(willOpen));
 });
 
+els.agHoraAnualTrigger?.addEventListener("click", () => {
+  const willOpen = els.agHoraAnualDropdown?.classList.contains("hidden");
+  setHoraAnualDropdownOpen(Boolean(willOpen));
+});
+
 els.agDiasSemanaGroup?.addEventListener("change", syncWeeklyDayChips);
 
 els.agMensalDiaFixo?.addEventListener("change", () => {
@@ -3199,6 +3338,9 @@ document.addEventListener("click", (ev) => {
   }
   if (els.agHoraInicioPicker && !els.agHoraInicioDropdown?.classList.contains("hidden")) {
     if (!els.agHoraInicioPicker.contains(ev.target)) setHoraInicioDropdownOpen(false);
+  }
+  if (els.agHoraAnualPicker && !els.agHoraAnualDropdown?.classList.contains("hidden")) {
+    if (!els.agHoraAnualPicker.contains(ev.target)) setHoraAnualDropdownOpen(false);
   }
 });
 
@@ -3700,10 +3842,13 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
   const isDaily = tipo === "daily";
   const isWeekly = tipo === "weekly";
   const isMonthly = tipo === "monthly";
+  const isYearly = tipo === "yearly";
   const showInicio = isNaoRepete || isHourly || isDaily || isWeekly || isMonthly;
   const rawIntervalo = Math.min(24, Math.max(1, Number(els.agIntervalo?.value || 1) || 1));
   const dtInicio = (els.agDataInicio?.value || "").trim() || null;
   const hrInicio = (els.agHoraInicio?.value || "08:00").trim() || "08:00";
+  const dtAnual = (els.agDataAnual?.value || "").trim() || null;
+  const hrAnual = (els.agHoraAnual?.value || "08:00").trim() || "08:00";
   const diasSemana = isWeekly ? getSelectedWeeklyDays() : [];
 
   const isMonthlyRelative = isMonthly && Boolean(els.agMensalDiaRelativo?.checked);
@@ -3725,30 +3870,58 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
   const monthlyDiaMes =
     isMonthly && !isMonthlyRelative ? extractDayOfMonthFromDate(dtInicio) : null;
 
+  const anualMatch = isYearly && dtAnual ? /^(\d{4})-(\d{2})-(\d{2})$/.exec(dtAnual) : null;
+  const anualMes = anualMatch ? Number(anualMatch[2]) : null;
+  const anualDia = anualMatch ? Number(anualMatch[3]) : null;
+
+  const timezone = String(state.session?.empresa?.ds_timezone || DEFAULT_TIMEZONE).trim() || DEFAULT_TIMEZONE;
+  const dsTipoRecorrencia = mapRecorrenciaTipoToBackend(tipo);
+  const dsModoMensalBackend = isMonthly
+    ? (isMonthlyRelative
+        ? (monthlyPosicao === "first" ? "primeiro_dia_semana" : "ultimo_dia_semana")
+        : "dia_mes")
+    : null;
+
+  const dtInicioExecucaoIso = showInicio && dtInicio
+    ? `${dtInicio}T${hrInicio}:00`
+    : null;
+
+  const tmHorarioExecucao = isYearly
+    ? hrAnual
+    : (isMonthly || isDaily)
+      ? hrInicio
+      : null;
+
   const payload = {
     nm_agendamento: (els.agNome?.value || "").trim(),
     id_configuracao_repositorio: (els.agRepositorioId?.value || "").trim(),
-    tp_recorrencia: tipo,
-    dt_inicio: showInicio ? dtInicio : null,
-    hr_inicio: showInicio ? hrInicio : null,
-    nr_intervalo: isHourly ? rawIntervalo : 1,
-    nr_intervalo_meses: monthlyInterval,
-    ds_modo_recorrencia_mensal: isMonthly ? (isMonthlyRelative ? "relative" : "fixed") : null,
-    ds_posicao_mensal: monthlyPosicao,
-    nr_minuto_hora: null,
-    hr_execucao: !showInicio ? (els.agHoraExecucao?.value || "08:00") : null,
-    dias_semana: isWeekly ? diasSemana : null,
+    ds_tipo_recorrencia: dsTipoRecorrencia,
+    dt_inicio_execucao: dtInicioExecucaoIso,
+    tm_horario_execucao: tmHorarioExecucao,
+    ds_timezone: timezone,
+    nr_intervalo: isHourly ? rawIntervalo : (isMonthly ? (monthlyInterval ?? 1) : 1),
+    ds_modo_recorrencia_mensal: dsModoMensalBackend,
     nr_dia_semana: isWeekly
-      ? (diasSemana.length === 1 ? diasSemana[0] : null)
+      ? (diasSemana[0] ?? 1)
       : isMonthlyRelative
         ? monthlyDiaSemana
         : null,
+    nr_mes_ano: isYearly ? anualMes : null,
     nr_dia_mes: isMonthly
       ? (isMonthlyRelative ? null : monthlyDiaMes)
-      : tipo === "yearly"
-        ? Math.min(31, Math.max(1, Number(els.agDiaMes?.value || 1)))
+      : isYearly
+        ? anualDia
         : null,
-    is_ativo: Boolean(els.agAtivo?.checked)
+    is_ativo: Boolean(els.agAtivo?.checked),
+    // Campos auxiliares preservados para compatibilidade/leitura
+    tp_recorrencia: tipo,
+    dt_inicio: showInicio ? dtInicio : null,
+    hr_inicio: showInicio ? hrInicio : null,
+    dt_anual: isYearly ? dtAnual : null,
+    hr_anual: isYearly ? hrAnual : null,
+    nr_intervalo_meses: monthlyInterval,
+    ds_posicao_mensal: monthlyPosicao,
+    dias_semana: isWeekly ? diasSemana : null
   };
 
   if (!payload.nm_agendamento || !payload.id_configuracao_repositorio) {
@@ -3766,8 +3939,13 @@ els.agendamentoForm?.addEventListener("submit", async (ev) => {
     return;
   }
 
-  if (showInicio && (!payload.dt_inicio || !payload.hr_inicio)) {
+  if (showInicio && (!dtInicio || !hrInicio)) {
     setModalError(els.agendamentoModalErr, "Informe a data inicial e a hora inicial da execução.");
+    return;
+  }
+
+  if (isYearly && (!dtAnual || !hrAnual)) {
+    setModalError(els.agendamentoModalErr, "Informe a data e a hora da execução anual.");
     return;
   }
 
@@ -3871,6 +4049,7 @@ async function init() {
   renderRepositoriosTable();
   renderAgendamentosTable();
   populateHoraInicioOptions("08:00");
+  populateHoraAnualOptions("08:00");
   setSelectedWeeklyDays([1]);
   setSelectedMonthlyDay(null);
   setMonthlyMode("fixed");

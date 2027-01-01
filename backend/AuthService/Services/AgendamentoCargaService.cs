@@ -40,7 +40,6 @@ public sealed class AgendamentoCargaService
         public string DsTipoRecorrencia { get; init; } = string.Empty;
         public string? DsExpressaoCron { get; init; }
         public int NrIntervalo { get; init; }
-        public short? NrMinutoHora { get; init; }
         public short? NrDiaSemana { get; init; }
         public short? NrDiaMes { get; init; }
         public short? NrMesAno { get; init; }
@@ -48,7 +47,6 @@ public sealed class AgendamentoCargaService
         public DateTimeOffset? DtInicioExecucao { get; init; }
         public TimeSpan? TmHorarioExecucao { get; init; }
         public string DsTimezone { get; init; } = "America/Sao_Paulo";
-        public string DsModoCarga { get; init; } = "incremental";
         public string? DsStatusUltimaExecucao { get; init; }
         public DateTimeOffset? DtUltimaExecucao { get; init; }
         public DateTimeOffset? DtProximaExecucao { get; init; }
@@ -77,7 +75,6 @@ public sealed class AgendamentoCargaService
                 a.ds_tipo_recorrencia           AS DsTipoRecorrencia,
                 a.ds_expressao_cron             AS DsExpressaoCron,
                 a.nr_intervalo                  AS NrIntervalo,
-                a.nr_minuto_hora                AS NrMinutoHora,
                 a.nr_dia_semana                 AS NrDiaSemana,
                 a.nr_dia_mes                    AS NrDiaMes,
                 a.nr_mes_ano                    AS NrMesAno,
@@ -85,7 +82,6 @@ public sealed class AgendamentoCargaService
                 a.dt_inicio_execucao            AS DtInicioExecucao,
                 a.tm_horario_execucao           AS TmHorarioExecucao,
                 a.ds_timezone                   AS DsTimezone,
-                a.ds_modo_carga                 AS DsModoCarga,
                 a.ds_status_ultima_execucao     AS DsStatusUltimaExecucao,
                 a.dt_ultima_execucao            AS DtUltimaExecucao,
                 a.dt_proxima_execucao           AS DtProximaExecucao,
@@ -114,7 +110,7 @@ public sealed class AgendamentoCargaService
         CancellationToken ct = default)
     {
         var validation = ValidateAndNormalize(
-            req, out var tipo, out var modo, out var tz, out var inicio, out var horario, out var modoMensal, out var cron);
+            req, out var tipo, out var tz, out var inicio, out var horario, out var modoMensal, out var cron);
         if (validation is not null)
             return new AgendamentoCargaResult(false, StatusCodes.Status400BadRequest, null, validation);
 
@@ -135,7 +131,6 @@ public sealed class AgendamentoCargaService
                 ds_tipo_recorrencia,
                 ds_expressao_cron,
                 nr_intervalo,
-                nr_minuto_hora,
                 nr_dia_semana,
                 nr_dia_mes,
                 nr_mes_ano,
@@ -143,7 +138,6 @@ public sealed class AgendamentoCargaService
                 dt_inicio_execucao,
                 tm_horario_execucao,
                 ds_timezone,
-                ds_modo_carga,
                 ds_status_ultima_execucao,
                 dt_proxima_execucao,
                 is_ativo
@@ -155,7 +149,6 @@ public sealed class AgendamentoCargaService
                 @DsTipoRecorrencia,
                 @DsExpressaoCron,
                 @NrIntervalo,
-                @NrMinutoHora,
                 @NrDiaSemana,
                 @NrDiaMes,
                 @NrMesAno,
@@ -163,7 +156,6 @@ public sealed class AgendamentoCargaService
                 @DtInicioExecucao,
                 @TmHorarioExecucao,
                 @DsTimezone,
-                @DsModoCarga,
                 'pendente',
                 @DtProximaExecucao,
                 @IsAtivo
@@ -176,7 +168,6 @@ public sealed class AgendamentoCargaService
                 ds_tipo_recorrencia           AS DsTipoRecorrencia,
                 ds_expressao_cron             AS DsExpressaoCron,
                 nr_intervalo                  AS NrIntervalo,
-                nr_minuto_hora                AS NrMinutoHora,
                 nr_dia_semana                 AS NrDiaSemana,
                 nr_dia_mes                    AS NrDiaMes,
                 nr_mes_ano                    AS NrMesAno,
@@ -184,7 +175,6 @@ public sealed class AgendamentoCargaService
                 dt_inicio_execucao            AS DtInicioExecucao,
                 tm_horario_execucao           AS TmHorarioExecucao,
                 ds_timezone                   AS DsTimezone,
-                ds_modo_carga                 AS DsModoCarga,
                 ds_status_ultima_execucao     AS DsStatusUltimaExecucao,
                 dt_ultima_execucao            AS DtUltimaExecucao,
                 dt_proxima_execucao           AS DtProximaExecucao,
@@ -197,7 +187,7 @@ public sealed class AgendamentoCargaService
 
         try
         {
-            var parameters = BuildParameters(idEmpresa, null, req, tipo, modo, tz, inicio, horario, modoMensal, cron, proximaExecucao);
+            var parameters = BuildParameters(idEmpresa, null, req, tipo, tz, inicio, horario, modoMensal, cron, proximaExecucao);
             var row = await conn.QuerySingleOrDefaultAsync<AgendamentoCargaRow>(
                 new CommandDefinition(sql, parameters, cancellationToken: ct));
 
@@ -224,7 +214,7 @@ public sealed class AgendamentoCargaService
         CancellationToken ct = default)
     {
         var validation = ValidateAndNormalize(
-            req, out var tipo, out var modo, out var tz, out var inicio, out var horario, out var modoMensal, out var cron);
+            req, out var tipo, out var tz, out var inicio, out var horario, out var modoMensal, out var cron);
         if (validation is not null)
             return new AgendamentoCargaResult(false, StatusCodes.Status400BadRequest, null, validation);
 
@@ -245,7 +235,6 @@ public sealed class AgendamentoCargaService
                 ds_tipo_recorrencia          = @DsTipoRecorrencia,
                 ds_expressao_cron            = @DsExpressaoCron,
                 nr_intervalo                 = @NrIntervalo,
-                nr_minuto_hora               = @NrMinutoHora,
                 nr_dia_semana                = @NrDiaSemana,
                 nr_dia_mes                   = @NrDiaMes,
                 nr_mes_ano                   = @NrMesAno,
@@ -253,7 +242,6 @@ public sealed class AgendamentoCargaService
                 dt_inicio_execucao           = @DtInicioExecucao,
                 tm_horario_execucao          = @TmHorarioExecucao,
                 ds_timezone                  = @DsTimezone,
-                ds_modo_carga                = @DsModoCarga,
                 dt_proxima_execucao          = @DtProximaExecucao,
                 is_ativo                     = @IsAtivo
             FROM public.tb_configuracoes_repositorio r
@@ -269,7 +257,6 @@ public sealed class AgendamentoCargaService
                 a.ds_tipo_recorrencia           AS DsTipoRecorrencia,
                 a.ds_expressao_cron             AS DsExpressaoCron,
                 a.nr_intervalo                  AS NrIntervalo,
-                a.nr_minuto_hora                AS NrMinutoHora,
                 a.nr_dia_semana                 AS NrDiaSemana,
                 a.nr_dia_mes                    AS NrDiaMes,
                 a.nr_mes_ano                    AS NrMesAno,
@@ -277,7 +264,6 @@ public sealed class AgendamentoCargaService
                 a.dt_inicio_execucao            AS DtInicioExecucao,
                 a.tm_horario_execucao           AS TmHorarioExecucao,
                 a.ds_timezone                   AS DsTimezone,
-                a.ds_modo_carga                 AS DsModoCarga,
                 a.ds_status_ultima_execucao     AS DsStatusUltimaExecucao,
                 a.dt_ultima_execucao            AS DtUltimaExecucao,
                 a.dt_proxima_execucao           AS DtProximaExecucao,
@@ -290,7 +276,7 @@ public sealed class AgendamentoCargaService
 
         try
         {
-            var parameters = BuildParameters(idEmpresa, idAgendamento, req, tipo, modo, tz, inicio, horario, modoMensal, cron, proximaExecucao);
+            var parameters = BuildParameters(idEmpresa, idAgendamento, req, tipo, tz, inicio, horario, modoMensal, cron, proximaExecucao);
             var row = await conn.QuerySingleOrDefaultAsync<AgendamentoCargaRow>(
                 new CommandDefinition(sql, parameters, cancellationToken: ct));
 
@@ -354,7 +340,6 @@ public sealed class AgendamentoCargaService
         Guid? idAgendamento,
         AgendamentoCargaUpsertRequest req,
         string tipo,
-        string modo,
         string tz,
         DateTimeOffset? inicio,
         TimeOnly? horario,
@@ -369,7 +354,6 @@ public sealed class AgendamentoCargaService
         DsTipoRecorrencia = tipo,
         DsExpressaoCron = cron,
         NrIntervalo = Math.Max(1, req.NrIntervalo),
-        NrMinutoHora = tipo == "por_hora" ? (short?)inicio?.Minute : req.NrMinutoHora,
         NrDiaSemana = req.NrDiaSemana,
         NrDiaMes = req.NrDiaMes,
         NrMesAno = req.NrMesAno,
@@ -377,7 +361,6 @@ public sealed class AgendamentoCargaService
         DtInicioExecucao = inicio,
         TmHorarioExecucao = horario?.ToTimeSpan(),
         DsTimezone = tz,
-        DsModoCarga = modo,
         DtProximaExecucao = proximaExecucao,
         IsAtivo = req.IsAtivo
     };
@@ -385,7 +368,6 @@ public sealed class AgendamentoCargaService
     private static string? ValidateAndNormalize(
         AgendamentoCargaUpsertRequest req,
         out string tipo,
-        out string modo,
         out string tz,
         out DateTimeOffset? inicio,
         out TimeOnly? horario,
@@ -393,9 +375,6 @@ public sealed class AgendamentoCargaService
         out string? cron)
     {
         tipo = (req.DsTipoRecorrencia ?? string.Empty).Trim().ToLowerInvariant();
-        modo = string.Equals(req.DsModoCarga?.Trim(), "full", StringComparison.OrdinalIgnoreCase)
-            ? "full"
-            : "incremental";
         tz = string.IsNullOrWhiteSpace(req.DsTimezone) ? "America/Sao_Paulo" : req.DsTimezone.Trim();
         cron = string.IsNullOrWhiteSpace(req.DsExpressaoCron) ? null : req.DsExpressaoCron.Trim();
         inicio = ParseDateTimeOffset(req.DtInicioExecucao, tz);
@@ -417,6 +396,8 @@ public sealed class AgendamentoCargaService
                 "Informe a data e hora inicial da execução para agendamento único.",
             "por_hora" when req.NrIntervalo < 1 || inicio is null =>
                 "Para recorrência por hora, informe o intervalo (>= 1) e a data/hora inicial.",
+            "diario" when horario is null =>
+                "Informe o horário de execução para recorrência diária.",
             "semanal" when req.NrDiaSemana is null or < 0 or > 6 || inicio is null =>
                 "Informe o dia da semana (0 a 6) e a data/hora inicial.",
             "mensal" when modoMensal == "dia_mes" && (req.NrDiaMes is null or < 1 or > 31 || horario is null) =>
@@ -435,10 +416,18 @@ public sealed class AgendamentoCargaService
     private static DateTimeOffset? ParseDateTimeOffset(string? raw, string timezoneId)
     {
         if (string.IsNullOrWhiteSpace(raw)) return null;
-        if (DateTimeOffset.TryParse(raw.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.AssumeLocal, out var dto))
-            return dto.ToUniversalTime();
+        var trimmed = raw.Trim();
 
-        if (DateTime.TryParse(raw.Trim(), CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
+        if (HasExplicitOffset(trimmed) && DateTimeOffset.TryParse(
+            trimmed,
+            CultureInfo.InvariantCulture,
+            DateTimeStyles.RoundtripKind,
+            out var dto))
+        {
+            return dto.ToUniversalTime();
+        }
+
+        if (DateTime.TryParse(trimmed, CultureInfo.InvariantCulture, DateTimeStyles.None, out var dt))
         {
             var tz = ResolveTimeZone(timezoneId);
             var local = DateTime.SpecifyKind(dt, DateTimeKind.Unspecified);
@@ -446,6 +435,10 @@ public sealed class AgendamentoCargaService
         }
         return null;
     }
+
+    private static bool HasExplicitOffset(string value) =>
+        value.EndsWith("Z", StringComparison.OrdinalIgnoreCase) ||
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"[+-]\d{2}:?\d{2}$");
 
     private static TimeOnly? ParseTime(string? value)
     {
@@ -491,6 +484,16 @@ public sealed class AgendamentoCargaService
                 cursor = cursor.AddHours(stepHours);
 
             return new DateTimeOffset(cursor.DateTime, tz.GetUtcOffset(cursor.DateTime)).ToUniversalTime();
+        }
+
+        if (tipo == "diario")
+        {
+            var horaDiario = horario ?? new TimeOnly(8, 0);
+            var candidate = nowLocal.Date.Add(horaDiario.ToTimeSpan());
+            if (candidate <= nowLocal.DateTime)
+                candidate = candidate.AddDays(1);
+
+            return new DateTimeOffset(candidate, tz.GetUtcOffset(candidate)).ToUniversalTime();
         }
 
         if (tipo == "semanal")
@@ -580,7 +583,6 @@ public sealed class AgendamentoCargaService
         DsTipoRecorrencia: r.DsTipoRecorrencia,
         DsExpressaoCron: r.DsExpressaoCron,
         NrIntervalo: r.NrIntervalo,
-        NrMinutoHora: r.NrMinutoHora,
         NrDiaSemana: r.NrDiaSemana,
         NrDiaMes: r.NrDiaMes,
         NrMesAno: r.NrMesAno,
@@ -588,7 +590,6 @@ public sealed class AgendamentoCargaService
         DtInicioExecucao: r.DtInicioExecucao,
         TmHorarioExecucao: FormatTimeSpan(r.TmHorarioExecucao),
         DsTimezone: r.DsTimezone,
-        DsModoCarga: r.DsModoCarga,
         DsStatusUltimaExecucao: r.DsStatusUltimaExecucao,
         DtUltimaExecucao: r.DtUltimaExecucao,
         DtProximaExecucao: r.DtProximaExecucao,

@@ -236,7 +236,8 @@ select:focus {
   accent-color: var(--primary);
 }
 
-#agMensalWrap {
+#agMensalWrap,
+#agAnualWrap {
   padding: 12px;
   margin-bottom: 14px;
   border-radius: var(--radius-sm);
@@ -393,6 +394,10 @@ select:focus {
 }
 
 @media (max-width: 520px) {
+  .schedule-params-grid {
+    grid-template-columns: 1fr;
+  }
+
   .weekly-days-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
@@ -430,6 +435,7 @@ select:focus {
 /* Seletor customizado de horário (00:00–23:45) */
 .time-picker {
   position: relative;
+  min-width: 0;
   margin-bottom: 14px;
 }
 
@@ -459,6 +465,7 @@ select:focus {
 .time-picker-trigger:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+  background: var(--surface-alt);
 }
 
 .time-picker-dropdown {

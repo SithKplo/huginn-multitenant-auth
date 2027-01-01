@@ -54,7 +54,10 @@ public static class AgendamentosCargaEndpoints
                 {
                     StatusCodes.Status400BadRequest => Results.BadRequest(new { error = result.Error }),
                     StatusCodes.Status409Conflict => Results.Conflict(new { error = result.Error }),
-                    _ => Results.Problem(detail: result.Error, statusCode: result.StatusCode)
+                    _ => Results.Problem(
+                        title: "Erro ao criar agendamento de carga",
+                        detail: result.Error,
+                        statusCode: result.StatusCode)
                 };
             }
 
@@ -66,7 +69,8 @@ public static class AgendamentosCargaEndpoints
         .Produces<AgendamentoCargaResponse>(StatusCodes.Status201Created)
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status401Unauthorized)
-        .Produces(StatusCodes.Status409Conflict);
+        .Produces(StatusCodes.Status409Conflict)
+        .Produces(StatusCodes.Status500InternalServerError);
 
         group.MapPut("/{id:guid}", async (
             Guid id,
@@ -89,7 +93,10 @@ public static class AgendamentosCargaEndpoints
                     StatusCodes.Status400BadRequest => Results.BadRequest(new { error = result.Error }),
                     StatusCodes.Status404NotFound => Results.NotFound(new { error = result.Error }),
                     StatusCodes.Status409Conflict => Results.Conflict(new { error = result.Error }),
-                    _ => Results.Problem(detail: result.Error, statusCode: result.StatusCode)
+                    _ => Results.Problem(
+                        title: "Erro ao atualizar agendamento de carga",
+                        detail: result.Error,
+                        statusCode: result.StatusCode)
                 };
             }
 
@@ -100,7 +107,8 @@ public static class AgendamentosCargaEndpoints
         .Produces(StatusCodes.Status400BadRequest)
         .Produces(StatusCodes.Status401Unauthorized)
         .Produces(StatusCodes.Status404NotFound)
-        .Produces(StatusCodes.Status409Conflict);
+        .Produces(StatusCodes.Status409Conflict)
+        .Produces(StatusCodes.Status500InternalServerError);
 
         group.MapDelete("/{id:guid}", async (
             Guid id,
@@ -115,7 +123,9 @@ public static class AgendamentosCargaEndpoints
             await using var conn = await db.OpenConnectionAsync(ct);
             var deleted = await service.DeleteAsync(conn, idEmpresa, id, ct);
 
-            return deleted ? Results.NoContent() : Results.NotFound();
+            return deleted
+                ? Results.NoContent()
+                : Results.NotFound(new { error = "Agendamento não encontrado." });
         })
         .WithSummary("Remove um agendamento de carga da empresa ativa")
         .Produces(StatusCodes.Status204NoContent)
